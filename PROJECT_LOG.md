@@ -1,0 +1,73 @@
+# Project Log
+
+## 2026-11-18 — Pointer-driven particle clouds
+
+- **Challenges:** Mouse/touch interactions should add visible activity without allowing transient particles or rendering work to grow without a bound, while also giving residents a reason to respond.
+- **What We Learned:** Cached sprites and fixed pools can create short-lived particle bursts and scent markers without allocating a new population for every pointer event. Target-display performance has not yet been measured.
+- **Changed Assumptions:** Interaction can begin with direct local input while the environment remains autonomous; camera and microphone signals can be added separately later.
+- **Decisions:** Pointer-down emits a small radial particle cloud that settles into the existing flow and leaves a brief scent marker. Cuttlefish steer toward nearby scents; drifters keep their normal wandering. Reuse a capped pool of 360 visual particles and 12 scent markers.
+- **Open Questions:** How should burst size, brightness, scent duration, and attraction strength be tuned for the portrait display? How should pointer events map across a future multi-screen world?
+- **Next Experiment:** Observe whether residents notice and approach a burst naturally; tune its density and attraction before connecting room sensors.
+
+## 2026-11-18 — Multi-screen habitat and environmental sensing
+
+- **Challenges:** The display may become an immersive installation rather than a single-screen tank. A close triptych, a two-screen corner, or a multi-sided enclosure imply different views into the habitat.
+- **What We Learned:** The intended direction is one autonomous shared world spanning multiple portrait displays, with residents that can respond subtly to their surroundings. The current prototype already uses local time to drive its palette.
+- **Changed Assumptions:** The displays do not need to be a simple left-to-right panorama. Their final arrangement may wrap around a viewer, so display viewpoints should eventually be configurable independently of the simulated world.
+- **Decisions:** Keep the habitat complete without interaction. Treat time, webcam-derived room brightness or shadow distribution, and microphone-level ambient sound as low-bandwidth environmental signals; process coarse features locally rather than retaining raw video or audio. A 3D resident layer can later provide different views of the same world on each screen.
+- **Open Questions:** Which physical display arrangement will be tested first? How should shadows and ambient sound influence resident behavior without feeling abrupt or distracting? Where can the webcam be placed to measure the room without sampling the displays?
+- **Next Experiment:** Prototype a coarse shadow field and ambient sound level with simulated inputs, then tune subtle resident responses before connecting sensors or fixing the display layout.
+
+## 2026-11-18 — Surface look and simulation direction
+
+- **Challenges:** Two effects were both being called ripples: the disabled short horizontal strokes and the broad shimmer bands. A separate bright-glint layer felt too intense and was removed.
+- **What We Learned:** The user preferred the broad shimmer quieter, with opacity reduced from 0.05 to 0.025 and band spacing eased so it gathers near the surface and opens up with depth. The eased spacing was visually approved. No performance benchmark has been run for the fixed-step simulation yet.
+- **Changed Assumptions:** 3D is planned for residents such as an octopus, not as a replacement for the atmospheric tank environment.
+- **Decisions:** Keep the environment in 2D and capable of standing on its own. Separate simulation updates from drawing, using a capped 60 Hz fixed step. When introducing 3D, begin with a transparent resident layer between the background and an optional 2D foreground, sharing timing and resize behavior.
+- **Open Questions:** Which particle interactions should be part of the octopus's first behavior prototype, and which visual effects need to appear in front of it?
+- **Next Experiment:** Verify the fixed-step motion on the target display, then prototype a small octopus with idle drift and one simple particle response.
+
+## 2026-11-18 — Drifter mutation and evolution
+
+- **Challenges:** Drifters now vary by depth, size, brightness, color, tentacle detail, and movement, but their traits remain fixed after creation.
+- **What We Learned:** The 18 depth-varied drifters render without browser runtime errors; initial diversity alone does not make them evolve over time.
+- **Changed Assumptions:** A more lifelike habitat should let drifter traits change gradually, not only vary at initialization.
+- **Decisions:** Explore slow, bounded mutation of selected traits while keeping each organism recognizable.
+- **Open Questions:** Should traits mutate within an individual's lifetime, pass to offspring, or both? Which traits and mutation rates remain visually legible?
+- **Next Experiment:** Prototype gradual changes to glow color, pulse rate, and appendage shape, then observe whether the population feels like it is evolving rather than flickering randomly.
+
+## 2026-11-17 — Surface light rendering
+
+- **Challenges:** The original radial-only renderer did not make light entering from the surface visually clear.
+- **What We Learned:** The intended surface-light effect is already represented by drifting light objects with radius, speed, and offset values. Browser smoke testing confirmed the page loads with all 12 lights initialized.
+- **Changed Assumptions:** The effect needed visible shafts in addition to the radial glow.
+- **Decisions:** Add tapered, swaying light shafts with a soft radial glow; drift each light horizontally and wrap it across the viewport.
+- **Open Questions:** None for this change.
+- **Next Experiment:** Review the effect in-browser and tune its intensity or drift if needed.
+
+## 2026-11-17 — Time-aware background palettes
+
+- **Challenges:** The palette already followed local time, but only had four broad anchors; fixed ambient overlays do not change with the clock.
+- **What We Learned:** The gradient transitions continuously between color pairs, and the original stops were midnight, 6am, noon, 6pm, and midnight.
+- **Changed Assumptions:** Keep the browser's local clock and existing gradient structure; improve the daypart detail rather than introducing location-based sunrise data.
+- **Decisions:** Add pre-dawn, sunrise, afternoon, and sunset palettes, with keyframes from 4:30am to 10pm. Include seconds and milliseconds so transitions advance smoothly.
+- **Open Questions:** Whether the decorative ambient overlays should also shift with the palette.
+- **Next Experiment:** Review the new daypart colors at different times and adjust the stops or colors based on the desired mood.
+
+## 2026-11-17 — Kiosk rendering performance
+
+- **Challenges:** Particle glows required five canvas fills per particle per frame, and the ten shimmer bands each applied a live blur.
+- **What We Learned:** At 1040 by 658 in the test browser, drawing ten particle frames fell from roughly 1,200 ms to 100 ms and ten shimmer frames from at least 160 ms to about 20–32 ms. These isolated timings are not measurements on the target laptop or a whole-frame FPS estimate.
+- **Changed Assumptions:** Repeated effects can be rendered into reusable offscreen canvases without reducing the number of particles or shimmer bands.
+- **Decisions:** Cache particle sprites and the blurred shimmer, rebuild the shimmer on resize, and avoid square roots for particles outside mouse range. Keep the existing animation cadence and scene density.
+- **Open Questions:** How well the complete scene runs at the kiosk's actual display resolution and browser settings.
+- **Next Experiment:** Run the page on the target laptop for an extended session, observe smoothness and thermals, and profile the remaining full-screen gradients and surface lights if needed.
+
+## 2026-11-17 — Surface-light density and drift
+
+- **Challenges:** Increase the sense of moving water without a large increase in rendering work on the older kiosk laptop.
+- **What We Learned:** Surface lights move by a fixed amount per animation frame and wrap beyond the viewport edges; their apparent speed therefore depends on frame rate.
+- **Changed Assumptions:** A modest increase in light count and speed is preferable to a new rendering system for this adjustment.
+- **Decisions:** Increase lights from 12 to 16 and their per-frame speed range from 0.1–0.4 to 0.15–0.6 pixels. Keep their size, shape, opacity, and wrap behavior.
+- **Open Questions:** Whether the added lights remain smooth at the actual kiosk resolution and on the target laptop.
+- **Next Experiment:** Observe the effect and performance on the kiosk; tune density or optimize light rendering if necessary.

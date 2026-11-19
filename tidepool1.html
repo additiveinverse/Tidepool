@@ -1,0 +1,2010 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Project Tidepool v0.5</title>
+    <style>
+        html,
+        body {
+            margin: 0;
+            padding: 0;
+            overflow: hidden;
+            background: #000;
+        }
+
+        canvas {
+            display: block;
+            width: 100vw;
+            height: 100vh;
+            touch-action: none;
+        }
+    </style>
+</head>
+
+<body>
+    <canvas id="tidepool"></canvas>
+
+    <script>
+        /*
+        ================================================
+        
+        PROJECT TIDEPOOL v0.5
+        
+        Ambient habitat prototype.
+        
+        Current Systems
+        
+        ✓ Time Aware Palette
+        ✓ Giant Color Clouds
+        ✓ Particle Ecology
+        ✓ Flow Field Motion
+        ✓ Deep Water Region
+        ✓ Mouse Disturbance
+        ✓ Surface Shimmer
+        
+        Future
+        
+        □ Shadow Passages
+        □ Rare Blooms
+        □ Organism Forge
+        □ Residents
+        □ Gaius
+        
+        The habitat should remain beautiful
+        even if no creatures ever exist.
+        
+        ================================================
+        */
+
+        const canvas =
+            document.getElementById("tidepool");
+
+        const ctx =
+            canvas.getContext("2d");
+
+        const habitatConfig = {
+            seed: null,
+            clockOffsetHours: 0,
+            appearance: {
+                residentBioluminescence: 2,
+                showReflectionMesh: false,
+                showSurfaceSmoke: false,
+                showShadowClouds: false,
+                reflectionColumns: 18,
+                reflectionRows: 8
+            },
+            ambient: {
+                surfaceLights: 16,
+                surfaceAccentLights: 36,
+                surfaceSmokeParticlesPerCloud: 30,
+                shadowClouds: 28,
+                surfaceRipples: 36,
+                particleLayers: [
+                    { count: 200, speed: 0.1, size: 1, alpha: 1, depth: 0.12 },
+                    { count: 40, speed: 0.5, size: 1, alpha: 0.6, depth: 0.35 },
+                    { count: 40, speed: 0.25, size: 2, alpha: 0.5, depth: 0.68 },
+                    { count: 30, speed: 0.5, size: 4, alpha: 0.5, depth: 1 }
+                ],
+                marineSnowLayers: [
+                    { count: 64, size: 1.25, alpha: 0.75 },
+                    { count: 20, size: 2, alpha: 0.6 }
+                ]
+            },
+            populations: {
+                drifters: 18,
+                cuttlefishSwimScale: 2,
+                cuttlefishJetScale: 1.4,
+                cuttlefishLimbRange: [6, 8],
+                cuttlefishStarts: [
+                    [0.58, 0.42],
+                    [0.25, 0.28],
+                    [0.78, 0.54],
+                    [0.36, 0.72],
+                    [0.86, 0.18],
+                    [0.12, 0.83]
+                ]
+            },
+            interaction: {
+                particlePoolSize: 360,
+                particlesPerBurst: 36,
+                particleLifetime: 3.8,
+                foodScentPoolSize: 12,
+                foodScentLifetime: 7,
+                foodScentRadius: 600,
+                foodAttraction: 0.65
+            }
+        };
+
+        let randomState = (habitatConfig.seed ?? Date.now()) >>> 0;
+        function random() {
+            randomState = (Math.imul(1664525, randomState) + 1013904223) >>> 0;
+            return randomState / 4294967296;
+        }
+
+        const vignetteCanvas =
+            document.createElement("canvas");
+        const vignetteCtx =
+            vignetteCanvas.getContext("2d");
+
+        let w;
+        let h;
+
+        function resize() {
+            w =
+                canvas.width =
+                window.innerWidth;
+            h =
+                canvas.height =
+                window.innerHeight;
+            resizeVignette();
+        }
+
+        function resizeVignette() {
+            vignetteCanvas.width = w;
+            vignetteCanvas.height = h;
+
+            const gradient =
+                vignetteCtx.createLinearGradient(0, 0, 0, h);
+
+            gradient.addColorStop(0, "rgba(0,0,0,0)");
+            gradient.addColorStop(0.5, "rgba(0,0,0,0.45)");
+            gradient.addColorStop(1, "rgba(0,0,0,1)");
+
+            vignetteCtx.fillStyle = gradient;
+            vignetteCtx.fillRect(0, 0, w, h);
+
+            vignetteCtx.save();
+            vignetteCtx.globalCompositeOperation = "destination-out";
+            vignetteCtx.filter = `blur(${Math.max(18, Math.min(w, h) * 0.035)}px)`;
+            vignetteCtx.beginPath();
+            vignetteCtx.moveTo(0, 0);
+            vignetteCtx.lineTo(w, 0);
+            vignetteCtx.lineTo(w / 2, h * 1.6);
+            vignetteCtx.closePath();
+            vignetteCtx.fillStyle = "#fff";
+            vignetteCtx.fill();
+            vignetteCtx.restore();
+        }
+
+        window.addEventListener(
+            "resize",
+            resize
+        );
+        resize();
+
+        /* ==========================================
+           MOUSE
+        ========================================== */
+        const mouse = {
+            x: window.innerWidth / 2,
+            y: window.innerHeight / 2
+        };
+
+        window.addEventListener(
+            "pointermove",
+            e => {
+                mouse.x = e.clientX;
+                mouse.y = e.clientY;
+            }
+        );
+
+
+        /* ==========================================
+           PALETTES
+        ========================================== */
+        const palettes = {
+            dawn: [
+                { r: 20, g: 60, b: 90 },
+                { r: 0, g: 180, b: 200 }
+            ],
+            preDawn: [
+                { r: 12, g: 36, b: 75 },
+                { r: 4, g: 58, b: 95 }
+            ],
+            sunrise: [
+                { r: 72, g: 43, b: 104 },
+                { r: 15, g: 145, b: 171 }
+            ],
+            day: [
+                { r: 10, g: 90, b: 140 },
+                { r: 0, g: 210, b: 230 }
+            ],
+            afternoon: [
+                { r: 20, g: 83, b: 135 },
+                { r: 0, g: 192, b: 218 }
+            ],
+            sunset: [
+                { r: 110, g: 38, b: 105 },
+                { r: 175, g: 76, b: 136 }
+            ],
+            dusk: [
+                { r: 35, g: 20, b: 90 },
+                { r: 130, g: 50, b: 170 }
+            ],
+            night: [
+                { r: 100, g: 20, b: 80 },
+                { r: 85, g: 5, b: 10 }
+            ]
+        };
+
+        const paletteFrames = [
+            { h: 0, p: palettes.night },
+            { h: 4.5, p: palettes.preDawn },
+            { h: 6, p: palettes.dawn },
+            { h: 8, p: palettes.sunrise },
+            { h: 12, p: palettes.day },
+            { h: 16, p: palettes.afternoon },
+            { h: 18, p: palettes.sunset },
+            { h: 20, p: palettes.dusk },
+            { h: 22, p: palettes.night },
+            { h: 24, p: palettes.night }
+        ];
+
+        function lerp(a, b, t) {
+            return a + (b - a) * t;
+        }
+
+        function blendColor(a, b, t) {
+            return {
+                r: lerp(a.r, b.r, t),
+                g: lerp(a.g, b.g, t),
+                b: lerp(a.b, b.b, t)
+            };
+        }
+
+        function rgb(c) {
+            return `rgb(
+                ${c.r | 0},
+                ${c.g | 0},
+                ${c.b | 0}
+            )`;
+        }
+
+        function getCurrentPalette() {
+            const now =
+                new Date();
+
+            const systemHour =
+                now.getHours() +
+                now.getMinutes() / 60 +
+                now.getSeconds() / 3600 +
+                now.getMilliseconds() / 3600000;
+            const hour = ((systemHour + habitatConfig.clockOffsetHours) % 24 + 24) % 24;
+
+            let a, b;
+
+            for (
+                let i = 0;
+                i < paletteFrames.length - 1;
+                i++
+            ) {
+
+                if (
+                    hour >= paletteFrames[i].h &&
+                    hour < paletteFrames[i + 1].h
+                ) {
+                    a = paletteFrames[i];
+                    b = paletteFrames[i + 1];
+                    break;
+                }
+            }
+
+            const t =
+                (hour - a.h) /
+                (b.h - a.h);
+
+            return [
+                blendColor(
+                    a.p[0],
+                    b.p[0],
+                    t
+                ),
+
+                blendColor(
+                    a.p[1],
+                    b.p[1],
+                    t
+                )
+            ];
+        }
+
+
+        /* ==========================================
+           FLOW FIELD
+        ========================================== */
+        function flowAngle(
+            x,
+            y,
+            time
+        ) {
+
+            return (
+                Math.sin(
+                    x * 0.0012 +
+                    time * 0.00003
+                )
+
+                +
+
+                Math.cos(
+                    y * 0.0011 +
+                    time * 0.00005
+                )
+
+                +
+
+                Math.sin(
+                    (x + y) * 0.0005
+                )
+
+            ) * Math.PI;
+        }
+
+        function createParticleFlow() {
+            return {
+                flowOffsetX: (random() - 0.5) * 320,
+                flowOffsetY: (random() - 0.5) * 320,
+                flowPhase: random() * Math.PI * 2,
+                flowRate: 0.0002 + random() * 0.0003,
+                flowWobble: 0.12 + random() * 0.18
+            };
+        }
+
+        function particleFlowAngle(particle, time) {
+            return flowAngle(
+                particle.x + particle.flowOffsetX,
+                particle.y + particle.flowOffsetY,
+                time
+            ) + Math.sin(time * particle.flowRate + particle.flowPhase) * particle.flowWobble;
+        }
+
+
+        /* ==========================================
+        SURFACE LIGHT
+        Huge drifting light masses
+         
+        Creates the sense that
+        light is entering from above.
+        
+        ========================================== */
+
+        const surfaceLights = [];
+        for (let i = 0; i < habitatConfig.ambient.surfaceLights; i++) {
+
+            surfaceLights.push({
+                x: random() * w,
+                y: random() * h ** 0.5,
+
+                radius: 150 + random() * 250,
+                offset: random() * 1000
+            });
+        }
+
+        const surfaceAccentLights = [];
+        for (let i = 0; i < habitatConfig.ambient.surfaceAccentLights; i++) {
+            surfaceAccentLights.push({
+                x: random() * w,
+                y: random() * h,
+                radius: 65 + random() * 70,
+                offset: random() * 1000
+            });
+        }
+
+        const surfaceSmokeSprite = (() => {
+            const sprite = document.createElement("canvas");
+            sprite.width = 96;
+            sprite.height = 96;
+            const smokeCtx = sprite.getContext("2d");
+            const puffs = [
+                { x: 40, y: 50, radius: 29, alpha: 0.18 },
+                { x: 59, y: 38, radius: 25, alpha: 0.15 },
+                { x: 57, y: 62, radius: 22, alpha: 0.12 }
+            ];
+
+            smokeCtx.globalCompositeOperation = "lighter";
+            smokeCtx.filter = "blur(6px)";
+            puffs.forEach(puff => {
+                const gradient = smokeCtx.createRadialGradient(
+                    puff.x,
+                    puff.y,
+                    0,
+                    puff.x,
+                    puff.y,
+                    puff.radius
+                );
+                gradient.addColorStop(0, `rgba(175, 240, 255, ${puff.alpha})`);
+                gradient.addColorStop(0.55, `rgba(105, 205, 255, ${puff.alpha * 0.45})`);
+                gradient.addColorStop(1, "rgba(80, 175, 255, 0)");
+                smokeCtx.fillStyle = gradient;
+                smokeCtx.beginPath();
+                smokeCtx.ellipse(
+                    puff.x,
+                    puff.y,
+                    puff.radius * 0.72,
+                    puff.radius * 1.18,
+                    0,
+                    0,
+                    Math.PI * 2
+                );
+                smokeCtx.fill();
+            });
+            smokeCtx.filter = "none";
+
+            return sprite;
+        })();
+
+        const shadowSmokeSprite = (() => {
+            const sprite = document.createElement("canvas");
+            sprite.width = surfaceSmokeSprite.width;
+            sprite.height = surfaceSmokeSprite.height;
+            const shadowCtx = sprite.getContext("2d");
+            const shadowPuffs = [
+                { x: 40, y: 50, radius: 32, alpha: 0.62 },
+                { x: 59, y: 38, radius: 28, alpha: 0.48 },
+                { x: 57, y: 62, radius: 25, alpha: 0.4 }
+            ];
+
+            shadowCtx.filter = "blur(8px)";
+            shadowPuffs.forEach(puff => {
+                const gradient = shadowCtx.createRadialGradient(
+                    puff.x,
+                    puff.y,
+                    0,
+                    puff.x,
+                    puff.y,
+                    puff.radius
+                );
+                gradient.addColorStop(0, `rgba(0, 0, 0, ${puff.alpha})`);
+                gradient.addColorStop(0.55, `rgba(0, 0, 0, ${puff.alpha * 0.55})`);
+                gradient.addColorStop(1, "rgba(0, 0, 0, 0)");
+                shadowCtx.fillStyle = gradient;
+                shadowCtx.beginPath();
+                shadowCtx.ellipse(
+                    puff.x,
+                    puff.y,
+                    puff.radius * 0.72,
+                    puff.radius * 1.18,
+                    0,
+                    0,
+                    Math.PI * 2
+                );
+                shadowCtx.fill();
+            });
+            shadowCtx.filter = "none";
+            return sprite;
+        })();
+
+        const shadowClouds = Array.from(
+            { length: habitatConfig.ambient.shadowClouds },
+            () => ({
+                x: random() * w,
+                y: random() * h,
+                size: 190 + random() * 230,
+                phase: random() * Math.PI * 2,
+                opacity: 0.32 + random() * 0.16
+            })
+        );
+
+        const surfaceSmokeParticles = [];
+        surfaceAccentLights.forEach(light => {
+            for (let i = 0; i < habitatConfig.ambient.surfaceSmokeParticlesPerCloud; i++) {
+                const angle = random() * Math.PI * 2;
+                const spread = Math.sqrt(random()) * light.radius * 1.2;
+
+                surfaceSmokeParticles.push({
+                    light,
+                    offsetX: Math.cos(angle) * spread,
+                    offsetY: Math.sin(angle) * spread * 0.85,
+                    phase: random() * Math.PI * 2,
+                    size: light.radius * (0.45 + random() * 0.45),
+                    opacity: 0.45 + random() * 0.35
+                });
+            }
+        });
+
+        const surfaceRipples = [];
+        for (let i = 0; i < habitatConfig.ambient.surfaceRipples; i++) {
+            surfaceRipples.push({
+            x: random(),
+            y: random() * 0.38,
+            length: 0.035 + random() * 0.12,
+            amplitude: 1.5 + random() * 4,
+            frequency: 0.012 + random() * 0.018,
+            speed: 0.00035 + random() * 0.00045,
+            phase: random() * Math.PI * 2,
+            alpha: 0.8 + random() * 0.08,
+            width: 0.7 + random() * 0.8
+            });
+        }
+
+
+        /* ==========================================
+           BLOBS
+        ========================================== */
+        function drawBlob(
+            x,
+            y,
+            radius,
+            color
+        ) {
+
+            const g =
+                ctx.createRadialGradient(
+                    x, y, 0,
+                    x, y, radius
+                );
+
+            g.addColorStop(0, color);
+            g.addColorStop(
+                1,
+                "rgba(0,0,0,0)"
+            );
+
+            ctx.fillStyle = g;
+            ctx.beginPath();
+            ctx.arc(
+                x,
+                y,
+                radius,
+                0,
+                Math.PI * 2
+            );
+
+            ctx.fill();
+        }
+
+        /* ==========================================
+           PARTICLES
+        ========================================== */
+        const particles = [];
+        const layers = habitatConfig.ambient.particleLayers;
+
+        const particleColors = [
+            [100, 255, 255],
+            [100, 200, 255],
+            [140, 120, 255],
+            [120, 255, 180]
+        ];
+
+        function createParticleSprite(layer, color) {
+            const radius = layer.size * 16;
+            const center = radius + 2;
+            const sprite = document.createElement("canvas");
+            sprite.width = center * 2;
+            sprite.height = center * 2;
+            const spriteCtx = sprite.getContext("2d");
+            const [r, g, b] = color;
+
+            spriteCtx.globalCompositeOperation = "lighter";
+
+            for (let glow = 4; glow > 0; glow--) {
+                spriteCtx.beginPath();
+                spriteCtx.fillStyle =
+                    `rgba(${r}, ${g}, ${b}, ${0.0015 * glow})`;
+                spriteCtx.arc(
+                    center, center, layer.size * glow * 4,
+                    0, Math.PI * 2
+                );
+                spriteCtx.fill();
+            }
+
+            spriteCtx.beginPath();
+            spriteCtx.fillStyle = `rgba(${r}, ${g}, ${b}, ${layer.alpha})`;
+            spriteCtx.arc(center, center, layer.size, 0, Math.PI * 2);
+            spriteCtx.fill();
+
+            return { canvas: sprite, center };
+        }
+
+        layers.forEach(layer => {
+            const sprites = particleColors.map(color =>
+                createParticleSprite(layer, color)
+            );
+
+            for (
+                let i = 0;
+                i < layer.count;
+                i++
+            ) {
+                const colorIndex =
+                    Math.floor(random() * particleColors.length);
+
+                particles.push({
+                    x:
+                        random() * w,
+                    y:
+                        random() * h,
+                    layer,
+                    ...createParticleFlow(),
+                    sprite: sprites[colorIndex]
+                });
+            }
+        });
+
+        particles.sort((a, b) => a.layer.depth - b.layer.depth);
+
+        const marineSnow = [];
+        const marineSnowLayers = habitatConfig.ambient.marineSnowLayers;
+        const marineSnowColors = [
+            [175, 255, 255],
+            [95, 205, 255],
+            [145, 255, 205]
+        ];
+
+        marineSnowLayers.forEach(layer => {
+            const sprites = marineSnowColors.map(color =>
+                createParticleSprite(layer, color)
+            );
+
+            for (let i = 0; i < layer.count; i++) {
+                marineSnow.push({
+                    x: random() * w,
+                    y: random() * h,
+                    speed: 0.025 + random() * 0.08,
+                    sink: 0.025 + random() * 0.05,
+                    phase: random() * Math.PI * 2,
+                    ...createParticleFlow(),
+                    sprite: sprites[Math.floor(random() * sprites.length)]
+                });
+            }
+        });
+
+        const interactionSpriteLayer = { size: 1.4, alpha: 0.55 };
+        const interactionSprites = particleColors.map(color =>
+            createParticleSprite(interactionSpriteLayer, color)
+        );
+        const interactionParticles = Array.from(
+            { length: habitatConfig.interaction.particlePoolSize },
+            () => ({
+                active: false,
+                x: 0,
+                y: 0,
+                velocityX: 0,
+                velocityY: 0,
+                flowOffsetX: 0,
+                flowOffsetY: 0,
+                flowPhase: 0,
+                flowRate: 0,
+                flowWobble: 0,
+                flowSpeed: 0,
+                age: 0,
+                lifetime: 0,
+                sprite: null
+            })
+        );
+        let interactionParticleCursor = 0;
+        const foodScents = Array.from(
+            { length: habitatConfig.interaction.foodScentPoolSize },
+            () => ({ active: false, x: 0, y: 0, age: 0, lifetime: 0 })
+        );
+        let foodScentCursor = 0;
+
+        function addFoodScent(x, y) {
+            const scent = foodScents[foodScentCursor];
+            foodScentCursor = (foodScentCursor + 1) % foodScents.length;
+            scent.active = true;
+            scent.x = x;
+            scent.y = y;
+            scent.age = 0;
+            scent.lifetime = habitatConfig.interaction.foodScentLifetime;
+        }
+
+        function addParticleCloud(x, y) {
+            addFoodScent(x, y);
+
+            for (let i = 0; i < habitatConfig.interaction.particlesPerBurst; i++) {
+                const particle = interactionParticles[interactionParticleCursor];
+                interactionParticleCursor =
+                    (interactionParticleCursor + 1) % interactionParticles.length;
+
+                const angle = random() * Math.PI * 2;
+                const speed = 0.8 + random() * 1.8;
+                const spawnRadius = Math.sqrt(random()) * 14;
+
+                particle.active = true;
+                particle.x = x + Math.cos(angle) * spawnRadius;
+                particle.y = y + Math.sin(angle) * spawnRadius;
+                particle.velocityX = Math.cos(angle) * speed;
+                particle.velocityY = Math.sin(angle) * speed;
+                particle.flowOffsetX = (random() - 0.5) * 320;
+                particle.flowOffsetY = (random() - 0.5) * 320;
+                particle.flowPhase = random() * Math.PI * 2;
+                particle.flowRate = 0.0002 + random() * 0.0003;
+                particle.flowWobble = 0.12 + random() * 0.18;
+                particle.flowSpeed = 0.2 + random() * 0.3;
+                particle.age = 0;
+                particle.lifetime = habitatConfig.interaction.particleLifetime *
+                    (0.8 + random() * 0.4);
+                particle.sprite = interactionSprites[
+                    Math.floor(random() * interactionSprites.length)
+                ];
+            }
+        }
+
+        function steerTowardFood(x, y, heading) {
+            const attractionRadius = habitatConfig.interaction.foodScentRadius;
+            let nearestScent = null;
+            let nearestDistanceSquared = attractionRadius * attractionRadius;
+
+            for (const scent of foodScents) {
+                if (!scent.active) continue;
+
+                const dx = scent.x - x;
+                const dy = scent.y - y;
+                const distanceSquared = dx * dx + dy * dy;
+                if (distanceSquared < nearestDistanceSquared) {
+                    nearestScent = scent;
+                    nearestDistanceSquared = distanceSquared;
+                }
+            }
+
+            if (!nearestScent) return heading;
+
+            const foodHeading = Math.atan2(nearestScent.y - y, nearestScent.x - x);
+            const headingDifference = Math.atan2(
+                Math.sin(foodHeading - heading),
+                Math.cos(foodHeading - heading)
+            );
+            const distanceFalloff = 1 - Math.sqrt(nearestDistanceSquared) / attractionRadius;
+            const lifetimeFalloff = 1 - nearestScent.age / nearestScent.lifetime;
+            const influence = distanceFalloff * lifetimeFalloff *
+                habitatConfig.interaction.foodAttraction;
+
+            return heading + headingDifference * influence;
+        }
+
+        canvas.addEventListener("pointerdown", event => {
+            const bounds = canvas.getBoundingClientRect();
+            mouse.x = event.clientX - bounds.left;
+            mouse.y = event.clientY - bounds.top;
+            addParticleCloud(mouse.x, mouse.y);
+        });
+
+
+        /* ==========================================
+           BACKGROUND
+        ========================================== */
+        function drawBackground(time) {
+
+            const palette = getCurrentPalette();
+            const luminance = color =>
+                color.r * 0.2126 +
+                color.g * 0.7152 +
+                color.b * 0.0722;
+            const surfaceColor =
+                luminance(palette[0]) >= luminance(palette[1])
+                    ? palette[0]
+                    : palette[1];
+            const depthColor =
+                surfaceColor === palette[0]
+                    ? palette[1]
+                    : palette[0];
+            const gradient =
+                ctx.createLinearGradient(
+                    0, 0,
+                    0, h
+                );
+
+            gradient.addColorStop(
+                0,
+                rgb(surfaceColor)
+            );
+
+            gradient.addColorStop(
+                0.45,
+                rgb(blendColor(surfaceColor, depthColor, 0.38))
+            );
+
+            gradient.addColorStop(
+                1,
+                rgb(depthColor)
+            );
+
+            ctx.fillStyle = gradient;
+
+            ctx.fillRect(0, 0, w, h);
+
+            const breath =
+                (
+                    Math.sin(time * 0.00005) + 1
+                ) * 0.5;
+
+            ctx.globalCompositeOperation =
+                "lighter";
+
+            drawBlob(
+                w * 0.15 +
+                Math.sin(time * 0.00001) * 700,
+                h * 0.3,
+                5000,
+                `rgba(
+                    0,255,255,
+                    ${0.012 + breath * 0.01}
+                )`
+            );
+
+            drawBlob(
+                w * 0.75 +
+                Math.cos(time * 0.000008) * 900,
+                h * 0.6,
+                6000,
+                `rgba(
+                    180,120,255,
+                    ${0.01 + breath * 0.008}
+                )`
+            );
+
+            drawBlob(
+                w * 0.5 +
+                Math.sin(time * 0.000005) * 1100,
+                h * 0.5,
+                5500,
+                `rgba(
+                    120,255,180,
+                    ${0.008 + breath * 0.004}
+                )`
+            );
+
+            drawBlob(
+                mouse.x,
+                mouse.y,
+                250,
+                "rgba(180,255,255,0.03)"
+            );
+
+            ctx.globalCompositeOperation =
+                "source-over";
+
+            const deep =
+                ctx.createLinearGradient(
+                    0,
+                    h * 0.55,
+                    0,
+                    h
+                );
+
+            deep.addColorStop(
+                0,
+                "rgba(0,0,0,0)"
+            );
+
+            deep.addColorStop(
+                1,
+                "rgba(0,0,25,0.55)"
+            );
+
+            ctx.fillStyle = deep;
+
+            ctx.fillRect(
+                0,
+                h * 0.55,
+                w,
+                h
+            );
+        }
+
+        // The glow's off-center focus slowly rotates to brighten one side of each light.
+        function drawSurfaceLight(light, time, depthScale, widthScale, intensity) {
+            const y = light.y + Math.sin(time * 0.0002 + light.offset) * 24;
+            const x = light.x +
+                Math.sin(time * 0.00015 + light.offset) * light.radius * 0.12;
+            const pulse = 0.75 + Math.sin(time * 0.0007 + light.offset) * 0.25;
+            const sway = Math.sin(time * 0.00015 + light.offset) * light.radius * 0.45;
+            const beamWidth = light.radius * widthScale;
+            const beamDepth = h * depthScale;
+            const beam = ctx.createLinearGradient(0, 0, 0, beamDepth);
+
+            beam.addColorStop(0, `rgba(190, 245, 255, ${0.16 * pulse * intensity})`);
+            beam.addColorStop(0.28, `rgba(130, 220, 255, ${0.07 * pulse * intensity})`);
+            beam.addColorStop(1, "rgba(80, 190, 255, 0)");
+
+            ctx.fillStyle = beam;
+            ctx.beginPath();
+            ctx.moveTo(x - beamWidth * 0.35, 0);
+            ctx.bezierCurveTo(
+                x - beamWidth * 0.8,
+                beamDepth * 0.28,
+                x + sway - beamWidth,
+                beamDepth * 0.72,
+                x + sway - beamWidth * 0.65,
+                beamDepth
+            );
+            ctx.lineTo(x + sway + beamWidth * 0.65, beamDepth);
+            ctx.bezierCurveTo(
+                x + sway + beamWidth,
+                beamDepth * 0.72,
+                x + beamWidth * 0.8,
+                beamDepth * 0.28,
+                x + beamWidth * 0.35,
+                0
+            );
+            ctx.closePath();
+            ctx.fill();
+
+            const highlightAngle = light.offset + time * 0.00008;
+            const highlightX = x + Math.cos(highlightAngle) * light.radius * 0.32;
+            const highlightY = y + Math.sin(highlightAngle) * light.radius * 0.32;
+            const glow = ctx.createRadialGradient(
+                highlightX,
+                highlightY,
+                0,
+                x,
+                y,
+                light.radius
+            );
+
+            glow.addColorStop(0, `rgba(190, 245, 255, ${0.18 * pulse * intensity})`);
+            glow.addColorStop(0.35, `rgba(100, 215, 255, ${0.07 * pulse * intensity})`);
+            glow.addColorStop(1, "rgba(80, 190, 255, 0)");
+
+            ctx.fillStyle = glow;
+            ctx.fillRect(
+                x - light.radius,
+                y - light.radius,
+                light.radius * 2,
+                light.radius * 2
+            );
+        }
+
+        function drawShadowClouds(time) {
+            ctx.save();
+            ctx.globalCompositeOperation = "multiply";
+
+            shadowClouds.forEach(cloud => {
+                const phase = time * 0.000035 + cloud.phase;
+                const size = cloud.size * (1 + Math.sin(phase * 0.8) * 0.035);
+                const x = cloud.x + Math.sin(phase) * 28;
+                const y = cloud.y + Math.cos(phase * 0.7) * 18;
+
+                ctx.globalAlpha = cloud.opacity;
+                ctx.drawImage(
+                    shadowSmokeSprite,
+                    x - size * 0.5,
+                    y - size * 0.5,
+                    size,
+                    size
+                );
+            });
+
+            ctx.restore();
+        }
+
+        function drawSurfaceLights(time) {
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+
+            surfaceLights.forEach(light => drawSurfaceLight(light, time, 0.78, 0.3, 0.8));
+            ctx.restore();
+        }
+
+        function drawSurfaceSmoke(time) {
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+
+            surfaceSmokeParticles.forEach(particle => {
+                const light = particle.light;
+                const tidePhase = time * 0.00012 + light.offset * 0.002;
+                const wavePhase = time * 0.00012 + (light.x / w) * 1.1;
+                const breath = 1 + Math.sin(tidePhase * 1.4) * 0.06;
+                const pulse = 0.72 + Math.sin(time * 0.00055 + light.offset) * 0.16;
+                const x = light.x + Math.sin(wavePhase) * w * 0.05 +
+                    Math.sin(tidePhase) * light.radius * 0.3 +
+                    particle.offsetX + Math.sin(tidePhase + particle.phase) * light.radius * 0.04;
+                const y = light.y + Math.sin(tidePhase * 0.7 + 0.9) * 8 +
+                    particle.offsetY + Math.cos(tidePhase + particle.phase) * light.radius * 0.025;
+                const size = particle.size * breath;
+
+                ctx.globalAlpha = pulse * particle.opacity;
+                ctx.drawImage(
+                    surfaceSmokeSprite,
+                    x - size * 0.5,
+                    y - size * 0.5,
+                    size,
+                    size
+                );
+            });
+
+            ctx.restore();
+        }
+
+        /* ==========================================
+           SURFACE SHIMMER
+        ========================================== */
+        const shimmerSprite = document.createElement("canvas");
+        const shimmerCtx = shimmerSprite.getContext("2d");
+        const shimmerPadding = 36;
+
+        function resizeShimmerSprite() {
+            shimmerSprite.width = w + shimmerPadding * 2;
+            shimmerSprite.height = 80 + shimmerPadding * 2;
+            const g = shimmerCtx.createLinearGradient(
+                0, shimmerPadding,
+                0, shimmerPadding + 80
+            );
+            g.addColorStop(0, "rgba(255,255,255,0)");
+            g.addColorStop(0.4, "rgba(180,255,255,0.025)");
+            g.addColorStop(1, "rgba(255,255,255,0)");
+            shimmerCtx.filter = "blur(12px)";
+            shimmerCtx.fillStyle = g;
+            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 80);
+            shimmerCtx.filter = "none";
+        }
+
+        window.addEventListener("resize", resizeShimmerSprite);
+        resizeShimmerSprite();
+
+        const tessellationColumns = habitatConfig.appearance.reflectionColumns;
+        const tessellationRows = habitatConfig.appearance.reflectionRows;
+        const tessellationVertices = Array.from(
+            { length: tessellationRows + 1 },
+            () => Array.from({ length: tessellationColumns + 2 }, () => ({ x: 0, y: 0 }))
+        );
+
+        function tessellationHash(column, row) {
+            const value =
+                Math.sin(column * 127.1 + row * 311.7) * 43758.5453;
+            return value - Math.floor(value);
+        }
+
+        // Cache each shared point once per frame; half-cell row offsets form diamonds in portrait or landscape.
+        function updateTessellationVertices(time) {
+            for (let row = 0; row <= tessellationRows; row++) {
+                for (let column = -1; column <= tessellationColumns; column++) {
+                    const phase = tessellationHash(column, row) * Math.PI * 2;
+                    const edgeScale =
+                        column <= 0 || column >= tessellationColumns || row === 0
+                            ? 0.45
+                            : 1;
+                    const vertex = tessellationVertices[row][column + 1];
+
+                    vertex.x =
+                        (column / tessellationColumns) * w +
+                        (row % 2) * 0.5 * (w / tessellationColumns) +
+                        Math.sin(time * 0.00032 + phase) * 13 * edgeScale;
+                    vertex.y =
+                        (row / tessellationRows) * Math.min(w, h) * 0.58 +
+                        Math.sin(time * 0.00043 + phase * 1.7) * 8 * edgeScale;
+                }
+            }
+        }
+
+        function getTessellationVertex(column, row) {
+            return tessellationVertices[row][column + 1];
+        }
+
+        // Gently bow each edge over time so the cells feel like moving water, not a rigid grid.
+        function traceTessellationEdge(start, end, phase, time) {
+            const horizontal = Math.abs(end.x - start.x) >= Math.abs(end.y - start.y);
+            const bend = Math.sin(time * 0.00055 + phase) * 8;
+
+            ctx.quadraticCurveTo(
+                (start.x + end.x) / 2 + (horizontal ? 0 : bend),
+                (start.y + end.y) / 2 + (horizontal ? bend : 0),
+                end.x,
+                end.y
+            );
+        }
+
+        // Soft, independently pulsing fills suggest reflected waves without a hard outline grid.
+        function drawWaveTessellation(time) {
+            updateTessellationVertices(time);
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+
+            for (let row = 0; row < tessellationRows; row++) {
+                for (let column = -1; column < tessellationColumns; column++) {
+                    const topLeft = getTessellationVertex(column, row);
+                    const topRight = getTessellationVertex(column + 1, row);
+                    const bottomRight = getTessellationVertex(column + 1, row + 1);
+                    const bottomLeft = getTessellationVertex(column, row + 1);
+                    const pulse =
+                        (Math.sin(time * 0.001 + tessellationHash(column, row) * Math.PI * 2) + 1) * 0.5;
+                    const depthFade = 1 - (row / tessellationRows) * 0.65;
+
+                    ctx.beginPath();
+                    ctx.moveTo(topLeft.x, topLeft.y);
+                    traceTessellationEdge(
+                        topLeft,
+                        topRight,
+                        tessellationHash(column, row) * Math.PI * 2,
+                        time
+                    );
+                    traceTessellationEdge(
+                        topRight,
+                        bottomRight,
+                        tessellationHash(column + 1, row + 23) * Math.PI * 2,
+                        time
+                    );
+                    traceTessellationEdge(
+                        bottomRight,
+                        bottomLeft,
+                        tessellationHash(column, row + 1) * Math.PI * 2,
+                        time
+                    );
+                    traceTessellationEdge(
+                        bottomLeft,
+                        topLeft,
+                        tessellationHash(column, row + 23) * Math.PI * 2,
+                        time
+                    );
+                    ctx.closePath();
+                    ctx.fillStyle =
+                        `rgba(185, 245, 255, ${(0.004 + Math.pow(pulse, 4) * 0.1) * depthFade})`;
+                    ctx.fill();
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function drawShimmer(time) {
+
+            ctx.save();
+            ctx.globalCompositeOperation =
+                "lighter";
+
+            const bands = 10;
+
+            for (
+                let i = 0;
+                i < bands;
+                i++
+            ) {
+                const bandPosition = Math.pow(i / bands, 1.35);
+                const y =
+                    bandPosition * h +
+                    Math.sin(
+                        time * 0.0001 +
+                        i * 0.8
+                    ) * 80;
+
+                ctx.drawImage(
+                    shimmerSprite,
+                    -shimmerPadding,
+                    y - 40 - shimmerPadding
+                );
+            }
+
+            if (habitatConfig.appearance.showReflectionMesh) {
+                drawWaveTessellation(time);
+            }
+
+            ctx.globalCompositeOperation = "screen";
+            ctx.lineCap = "round";
+
+            const showHorizontalRipples = false;
+            if (showHorizontalRipples) surfaceRipples.forEach(ripple => {
+                const startX = ripple.x * w;
+                const startY = ripple.y * h;
+                const length = ripple.length * w;
+                const steps = Math.ceil(length / 12);
+                const pulse =
+                    0.35 +
+                    (Math.sin(time * 0.001 + ripple.phase) + 1) * 0.325;
+
+                ctx.strokeStyle =
+                    `rgba(190, 250, 255, ${ripple.alpha * pulse})`;
+                ctx.lineWidth = ripple.width;
+                ctx.beginPath();
+
+                for (let step = 0; step <= steps; step++) {
+                    const x = startX + (step / steps) * length;
+                    const y =
+                        startY +
+                        Math.sin(x * ripple.frequency + time * ripple.speed + ripple.phase) *
+                        ripple.amplitude;
+
+                    if (step === 0) {
+                        ctx.moveTo(x, y);
+                    } else {
+                        ctx.lineTo(x, y);
+                    }
+                }
+
+                ctx.stroke();
+            });
+
+            ctx.restore();
+        }
+
+
+        /* ==========================================
+           LANTERN DRIFTER
+        
+           First actual organism.
+        
+           Small body.
+           Huge glow.
+           Wiggly appendages.
+        
+        ========================================== */
+        class Drifter {
+
+            constructor() {
+                this.x = random() * w;
+                this.y = random() * h;
+                this.depth = random();
+                this.size = 1.5 + this.depth * 3.5;
+                this.driftSpeed = 0.08 + this.depth * 0.22;
+                this.pulseOffset =
+                    random() *
+                    Math.PI *
+                    2;
+
+                this.wander =
+                    random() *
+                    Math.PI *
+                    2;
+
+                this.wanderSpeed =
+                    0.002 +
+                    random() * 0.003;
+
+                this.legCount =
+                    8 + Math.floor(
+                        this.depth * 13
+                    );
+
+                this.heading =
+                    random() *
+                    Math.PI *
+                    2;
+
+                this.color = [
+                    120 + this.depth * 115,
+                    170 + this.depth * 75,
+                    220 + this.depth * 35
+                ];
+
+            }
+
+            update(time, stepScale) {
+
+                this.wander +=
+                    this.wanderSpeed * stepScale;
+
+                const current =
+                    flowAngle(
+                        this.x,
+                        this.y,
+                        time
+                    );
+
+                this.heading = current + Math.sin(this.wander) * 0.4;
+
+
+                this.x +=
+                    Math.cos(
+                        this.heading
+                    ) * this.driftSpeed * stepScale;
+
+                this.y +=
+                    Math.sin(
+                        this.heading
+                    ) * this.driftSpeed * 1.35 * stepScale;
+
+                if (this.x < -100)
+                    this.x = w + 100;
+
+                if (this.x > w + 100)
+                    this.x = -100;
+
+                if (this.y < -100)
+                    this.y = h + 100;
+
+                if (this.y > h + 100)
+                    this.y = -100;
+            }
+
+            draw(time) {
+                const pulse =
+                    0.8 +
+                    (
+                        Math.sin(
+                            time * 0.001 +
+                            this.pulseOffset
+                        ) + 1
+                    ) * 0.5;
+
+                const [r, g, b] = this.color;
+
+                ctx.save();
+                ctx.globalAlpha = 0.35 + this.depth * 0.65;
+                ctx.translate(
+                    this.x,
+                    this.y
+                );
+
+                ctx.rotate(
+                    this.heading
+                );
+
+                ctx.globalCompositeOperation =
+                    "lighter";
+
+                /* -----------------------
+                   HUGE HALO
+                ----------------------- */
+
+                for (
+                    let i = 9;
+                    i > 0;
+                    i--
+                ) {
+                    ctx.beginPath();
+                    ctx.fillStyle =
+                        `rgba(
+                            ${r},
+                            ${g},
+                            ${b},
+                            ${0.01 * (i / 8) * habitatConfig.appearance.residentBioluminescence}
+                            )`;
+                    ctx.arc(
+                        0,
+                        0,
+
+                        this.size *
+                        i *
+                        3 *
+                        pulse,
+
+                        0,
+                        Math.PI * 2
+                    );
+
+                    ctx.fill();
+                }
+
+                /* -----------------------
+                   MID AURA
+                ----------------------- */
+
+                ctx.beginPath();
+
+                ctx.fillStyle =
+                    `rgba(
+                        ${r},
+                        ${g},
+                        ${b},
+                        ${0.12 * habitatConfig.appearance.residentBioluminescence}
+                    )`;
+
+                ctx.arc(
+                    0,
+                    0,
+                    this.size * 4,
+                    0,
+                    Math.PI * 3
+                );
+
+                ctx.fill();
+
+                /* -----------------------
+                   TRAILING TENTACLES
+                ----------------------- */
+                ctx.strokeStyle =
+                    `rgba(
+                        ${r},
+                        ${g},
+                        ${b},
+                        ${0.45 * habitatConfig.appearance.residentBioluminescence}
+                    )`;
+
+                ctx.lineWidth = 0.5;
+
+                const spread = 2.614;
+
+                for (
+                    let i = 0;
+                    i < this.legCount;
+                    i++
+                ) {
+
+                    const angle =
+                        Math.PI +
+                        (
+                            (
+                                i /
+                                (this.legCount - 1)
+                            ) - 0.5
+                        ) * spread;
+
+                    const length =
+                        this.size *
+                        (
+                            8 +
+                            Math.sin(
+                                i * 91.73
+                            ) * 2
+                        );
+
+                    const phase =
+                        time * 0.004 +
+                        i * 0.65 +
+                        this.pulseOffset;
+
+                    const x0 =
+                        Math.cos(angle) *
+                        this.size;
+
+                    const y0 =
+                        Math.sin(angle) *
+                        this.size;
+
+                    const x1 =
+                        Math.cos(angle) *
+                        (length * 0.25) +
+
+                        Math.sin(
+                            phase
+                        ) * 3;
+
+                    const y1 =
+                        Math.sin(angle) *
+                        (length * 0.25);
+
+                    const x2 =
+                        Math.cos(angle) *
+                        (length * 0.60) +
+
+                        Math.sin(
+                            phase + 1.2
+                        ) * 6;
+
+                    const y2 =
+                        Math.sin(angle) *
+                        (length * 0.60);
+
+                    const x3 =
+                        Math.cos(angle) *
+                        length +
+
+                        Math.sin(
+                            phase + 2.3
+                        ) * 9;
+
+                    const y3 =
+                        Math.sin(angle) *
+                        length;
+
+                    ctx.beginPath();
+
+                    ctx.moveTo(
+                        x0,
+                        y0
+                    );
+
+                    ctx.bezierCurveTo(
+                        x1,
+                        y1,
+                        x2,
+                        y2,
+                        x3,
+                        y3
+                    );
+
+                    ctx.stroke();
+                }
+
+                /* -----------------------
+                   BODY
+                ----------------------- */
+
+                ctx.beginPath();
+
+                ctx.fillStyle =
+                    "rgba( 255, 255, 255, 0.95)";
+
+                ctx.arc(
+                    0,
+                    0,
+                    this.size * pulse,
+                    0,
+                    Math.PI * 2
+                );
+
+                ctx.fill();
+
+                ctx.restore();
+
+            }
+
+        }
+
+        const cuttlefishStarts = habitatConfig.populations.cuttlefishStarts;
+        const cuttlefishPalettes = [
+            { mantle: ["rgba(75, 220, 205, 0.95)", "rgba(85, 150, 210, 0.92)", "rgba(175, 125, 220, 0.88)"], fin: "rgba(120, 245, 230, 0.55)" },
+            { mantle: ["rgba(110, 220, 175, 0.95)", "rgba(90, 165, 190, 0.92)", "rgba(205, 175, 125, 0.88)"], fin: "rgba(180, 245, 205, 0.55)" },
+            { mantle: ["rgba(90, 195, 230, 0.95)", "rgba(120, 145, 215, 0.92)", "rgba(205, 130, 185, 0.88)"], fin: "rgba(165, 225, 255, 0.55)" },
+            { mantle: ["rgba(175, 210, 125, 0.95)", "rgba(105, 175, 175, 0.92)", "rgba(195, 135, 205, 0.88)"], fin: "rgba(220, 245, 175, 0.55)" }
+        ];
+
+        const cuttlefishGlowSprite = (() => {
+            const sprite = document.createElement("canvas");
+            sprite.width = 32;
+            sprite.height = 32;
+            const glowCtx = sprite.getContext("2d");
+            const glow = glowCtx.createRadialGradient(16, 16, 0, 16, 16, 16);
+            glow.addColorStop(0, "rgba(210, 255, 235, 0.9)");
+            glow.addColorStop(0.25, "rgba(100, 255, 215, 0.55)");
+            glow.addColorStop(1, "rgba(60, 255, 210, 0)");
+            glowCtx.fillStyle = glow;
+            glowCtx.fillRect(0, 0, 32, 32);
+            return sprite;
+        })();
+
+        class Cuttlefish {
+            constructor(index) {
+                const start = cuttlefishStarts[index];
+                this.x = w * start[0];
+                this.y = h * start[1];
+                this.depth = index === 0 ? 0.72 : 0.42 + random() * 0.42;
+                this.scale = index === 0 ? 1 : 0.78 + random() * 0.3;
+                this.palette = cuttlefishPalettes[index % cuttlefishPalettes.length];
+                const [minLimbs, maxLimbs] = habitatConfig.populations.cuttlefishLimbRange;
+                this.limbCount = minLimbs + Math.floor(random() * (maxLimbs - minLimbs + 1));
+                this.heading = random() * Math.PI * 2;
+                this.breathPhase = random() * Math.PI * 2;
+                this.breathRate = 0.032 + random() * 0.006;
+                this.cruiseSpeed =
+                    (0.16 + this.depth * 0.09) *
+                    (0.9 + random() * 0.2) *
+                    habitatConfig.populations.cuttlefishSwimScale;
+                this.jetStrength =
+                    (0.82 + this.depth * 0.16) *
+                    habitatConfig.populations.cuttlefishSwimScale *
+                    habitatConfig.populations.cuttlefishJetScale;
+                this.velocityX = 0;
+                this.velocityY = 0;
+                this.bodyLength = 62 * this.scale;
+                this.bodyHeight = 32 * this.scale;
+            }
+
+            update(time, stepScale) {
+                this.breathPhase += this.breathRate * stepScale;
+
+                const jetPulse = Math.pow(
+                    Math.max(0, Math.sin(this.breathPhase)),
+                    6
+                );
+                const current = flowAngle(this.x, this.y, time);
+                const targetHeading = steerTowardFood(
+                    this.x,
+                    this.y,
+                    Math.atan2(Math.sin(current), Math.cos(current))
+                );
+                const headingDifference = Math.atan2(
+                    Math.sin(targetHeading - this.heading),
+                    Math.cos(targetHeading - this.heading)
+                );
+
+                this.heading += headingDifference * 0.014 * stepScale;
+
+                const swimSpeed = this.cruiseSpeed - jetPulse * this.jetStrength;
+                const targetVelocityX = Math.cos(this.heading) * swimSpeed;
+                const targetVelocityY = Math.sin(this.heading) * swimSpeed * 0.6;
+                this.velocityX += (targetVelocityX - this.velocityX) * 0.07 * stepScale;
+                this.velocityY += (targetVelocityY - this.velocityY) * 0.07 * stepScale;
+                this.x += this.velocityX * stepScale;
+                this.y += this.velocityY * stepScale;
+
+                if (this.x < -this.bodyLength) this.x = w + this.bodyLength;
+                if (this.x > w + this.bodyLength) this.x = -this.bodyLength;
+                if (this.y < -this.bodyLength) this.y = h + this.bodyLength;
+                if (this.y > h + this.bodyLength) this.y = -this.bodyLength;
+            }
+
+            draw(time) {
+                const jetPulse = Math.pow(
+                    Math.max(0, Math.sin(this.breathPhase)),
+                    6
+                );
+                const glowPulse =
+                    0.35 + (Math.sin(time * 0.002 + this.breathPhase * 0.5) + 1) * 0.325;
+                const mantleSqueeze = 1 - jetPulse * 0.1;
+                const finWave = time * 0.004 + this.breathPhase;
+                const length = this.bodyLength;
+                const height = this.bodyHeight;
+
+                ctx.save();
+                ctx.globalAlpha = 0.6 + this.depth * 0.4;
+                ctx.translate(this.x, this.y);
+                ctx.rotate(this.heading);
+
+                const bodyGlowLift = height * 0.15;
+                const bodyGlowX = -Math.sin(this.heading) * bodyGlowLift;
+                const bodyGlowY = -Math.cos(this.heading) * bodyGlowLift;
+                ctx.save();
+                ctx.globalCompositeOperation = "lighter";
+                ctx.globalAlpha *= (0.18 + glowPulse * 0.2) *
+                    habitatConfig.appearance.residentBioluminescence * 1.25;
+                ctx.drawImage(
+                    cuttlefishGlowSprite,
+                    bodyGlowX - length * 0.95,
+                    bodyGlowY - height * 1.1,
+                    length * 1.9,
+                    height * 2.2
+                );
+                ctx.restore();
+
+                ctx.strokeStyle = this.palette.fin;
+                ctx.lineWidth = 3;
+                for (const side of [-1, 1]) {
+                    ctx.beginPath();
+                    for (let point = 0; point <= 16; point++) {
+                        const progress = point / 16;
+                        const x = -length * 0.4 + progress * length * 0.78;
+                        const envelope = Math.sin(progress * Math.PI);
+                        const y = side * height * 0.38 +
+                            Math.sin(finWave - progress * 8) * 4 * envelope;
+
+                        if (point === 0) {
+                            ctx.moveTo(x, y);
+                        } else {
+                            ctx.lineTo(x, y);
+                        }
+                    }
+                    ctx.stroke();
+                }
+
+                ctx.save();
+                ctx.scale(mantleSqueeze, 1 + jetPulse * 0.05);
+                const mantle = ctx.createLinearGradient(
+                    -length * 0.5,
+                    -height * 0.5,
+                    length * 0.5,
+                    height * 0.5
+                );
+                mantle.addColorStop(0, this.palette.mantle[0]);
+                mantle.addColorStop(0.55, this.palette.mantle[1]);
+                mantle.addColorStop(1, this.palette.mantle[2]);
+
+                ctx.beginPath();
+                ctx.moveTo(-length * 0.5, 0);
+                ctx.bezierCurveTo(
+                    -length * 0.48, -height * 0.64,
+                    length * 0.24, -height * 0.64,
+                    length * 0.42, -height * 0.22
+                );
+                ctx.quadraticCurveTo(length * 0.53, 0, length * 0.42, height * 0.22);
+                ctx.bezierCurveTo(
+                    length * 0.24, height * 0.64,
+                    -length * 0.48, height * 0.64,
+                    -length * 0.5, 0
+                );
+                ctx.closePath();
+                ctx.fillStyle = mantle;
+                ctx.fill();
+                ctx.strokeStyle = "rgba(210, 255, 245, 0.65)";
+                ctx.lineWidth = 1.2;
+                ctx.stroke();
+
+                ctx.save();
+                ctx.clip();
+                for (let spot = 0; spot < 7; spot++) {
+                    const spotX = -length * 0.3 + spot * length * 0.09;
+                    const spotY = Math.sin(finWave + spot * 1.7) * height * 0.16;
+                    ctx.beginPath();
+                    ctx.fillStyle = `rgba(220, 255, 225, ${(0.12 + jetPulse * 0.12) * habitatConfig.appearance.residentBioluminescence})`;
+                    ctx.arc(spotX, spotY, 1.5 + (spot % 3) * 0.6, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+                ctx.restore();
+
+                const limbOpen = (1 + Math.cos(this.breathPhase)) * 0.5;
+                const fanSpread = 0.3 + limbOpen * 1.25;
+                const limbReach = length * (0.68 + limbOpen * 0.18);
+                const limbBaseX = length * 0.38;
+
+                for (let arm = 0; arm < this.limbCount; arm++) {
+                    const armProgress = arm / (this.limbCount - 1);
+                    const angle = (armProgress - 0.5) * fanSpread;
+                    const baseY = (armProgress - 0.5) * height * 0.08;
+                    const armPhase = finWave + arm * 0.8;
+                    const bendX = -Math.sin(angle);
+                    const bendY = Math.cos(angle);
+                    const bend1 = Math.sin(armPhase) * 4 * this.scale;
+                    const bend2 = Math.sin(armPhase + 1.2) * 8 * this.scale;
+                    const bend3 = Math.sin(armPhase + 2.3) * 12 * this.scale;
+                    const x1 = limbBaseX + Math.cos(angle) * limbReach * 0.25 + bendX * bend1;
+                    const y1 = baseY + Math.sin(angle) * limbReach * 0.25 + bendY * bend1;
+                    const x2 = limbBaseX + Math.cos(angle) * limbReach * 0.6 + bendX * bend2;
+                    const y2 = baseY + Math.sin(angle) * limbReach * 0.6 + bendY * bend2;
+                    const endX = limbBaseX + Math.cos(angle) * limbReach + bendX * bend3;
+                    const endY = baseY + Math.sin(angle) * limbReach + bendY * bend3;
+
+                    ctx.beginPath();
+                    ctx.moveTo(limbBaseX, baseY);
+                    ctx.bezierCurveTo(
+                        x1,
+                        y1,
+                        x2,
+                        y2,
+                        endX,
+                        endY
+                    );
+                    ctx.strokeStyle = this.palette.fin;
+                    ctx.lineWidth = 0.85 * this.scale;
+                    ctx.stroke();
+                }
+
+                ctx.fillStyle = "rgba(75, 180, 195, 0.95)";
+                ctx.beginPath();
+                ctx.ellipse(length * 0.39, 0, length * 0.16, height * 0.22, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = "rgba(190, 250, 240, 0.95)";
+                ctx.beginPath();
+                ctx.moveTo(length * 0.34, height * 0.14);
+                ctx.quadraticCurveTo(length * 0.46, height * 0.19, length * 0.52, height * 0.28);
+                ctx.lineTo(length * 0.34, height * 0.23);
+                ctx.closePath();
+                ctx.fill();
+
+                if (jetPulse > 0.03) {
+                    ctx.globalAlpha *= jetPulse * 0.5;
+                    ctx.strokeStyle = "rgba(180, 250, 255, 0.8)";
+                    ctx.lineWidth = 1.2 + jetPulse * 1.5;
+                    for (let stream = 0; stream < 3; stream++) {
+                        const offset = (stream - 1) * 2;
+                        ctx.beginPath();
+                        ctx.moveTo(length * 0.48, height * 0.22 + offset);
+                        ctx.quadraticCurveTo(
+                            length * 0.62 + jetPulse * 8,
+                            height * 0.3 + offset,
+                            length * (0.7 + jetPulse * 0.18),
+                            height * 0.2 + offset * 1.5
+                        );
+                        ctx.stroke();
+                    }
+                }
+
+                ctx.restore();
+            }
+        }
+
+        const drifters = [];
+
+        for (let i = 0; i < habitatConfig.populations.drifters; i++) {
+            drifters.push(
+                new Drifter()
+            );
+        }
+
+        drifters.sort((a, b) => a.depth - b.depth);
+        const cuttlefish = Array.from(
+            { length: cuttlefishStarts.length },
+            (_, index) => new Cuttlefish(index)
+        );
+        cuttlefish.sort((a, b) => a.depth - b.depth);
+
+
+
+
+        /* ==========================================
+           PARTICLES
+        ========================================== */
+
+        function updateParticles(time, stepScale) {
+            particles.forEach(p => {
+
+                const angle = particleFlowAngle(p, time);
+                const parallax = 0.7 + p.layer.depth * 0.8;
+
+                p.x +=
+                    Math.cos(angle) *
+                    p.layer.speed * parallax * stepScale;
+
+                p.y +=
+                    Math.sin(angle) *
+                    p.layer.speed * parallax * stepScale;
+
+                const dx =
+                    mouse.x - p.x;
+
+                const dy =
+                    mouse.y - p.y;
+
+                const distSquared = dx * dx + dy * dy;
+
+                if (
+                    distSquared < 180 * 180
+                ) {
+
+                    const force =
+                        (180 - Math.sqrt(distSquared)) / 180;
+
+                    p.x -=
+                        dx *
+                        force *
+                        0.002 * stepScale;
+
+                    p.y -=
+                        dy *
+                        force *
+                        0.002 * stepScale;
+                }
+
+                if (p.x < -50) p.x = w + 50;
+                if (p.x > w + 50) p.x = -50;
+
+                if (p.y < -50) p.y = h + 50;
+                if (p.y > h + 50) p.y = -50;
+
+            });
+        }
+
+        function drawParticles() {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+
+            particles.forEach(p => {
+                ctx.globalAlpha = 0.55 + p.layer.depth * 0.45;
+                ctx.drawImage(
+                    p.sprite.canvas,
+                    p.x - p.sprite.center,
+                    p.y - p.sprite.center
+                );
+            });
+
+            ctx.restore();
+        }
+
+        function updateInteractionParticles(time, stepScale) {
+            foodScents.forEach(scent => {
+                if (!scent.active) return;
+
+                scent.age += stepScale / 60;
+                if (scent.age >= scent.lifetime) {
+                    scent.active = false;
+                    return;
+                }
+
+                const angle = flowAngle(scent.x, scent.y, time);
+                scent.x += Math.cos(angle) * 0.25 * stepScale;
+                scent.y += Math.sin(angle) * 0.25 * stepScale;
+            });
+
+            interactionParticles.forEach(particle => {
+                if (!particle.active) return;
+
+                particle.age += stepScale / 60;
+                if (particle.age >= particle.lifetime) {
+                    particle.active = false;
+                    return;
+                }
+
+                const angle = particleFlowAngle(particle, time);
+                const damping = Math.pow(0.96, stepScale);
+                particle.x += (
+                    particle.velocityX + Math.cos(angle) * particle.flowSpeed
+                ) * stepScale;
+                particle.y += (
+                    particle.velocityY + Math.sin(angle) * particle.flowSpeed
+                ) * stepScale;
+                particle.velocityX *= damping;
+                particle.velocityY *= damping;
+            });
+        }
+
+        function drawInteractionParticles() {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+
+            interactionParticles.forEach(particle => {
+                if (!particle.active) return;
+
+                const fade = Math.min(1, (particle.lifetime - particle.age) / 0.65);
+                ctx.globalAlpha = 0.65 * fade;
+                ctx.drawImage(
+                    particle.sprite.canvas,
+                    particle.x - particle.sprite.center,
+                    particle.y - particle.sprite.center
+                );
+            });
+
+            ctx.restore();
+        }
+
+        function updateMarineSnow(time, stepScale) {
+            marineSnow.forEach(particle => {
+                const angle = particleFlowAngle(particle, time);
+
+                particle.x += Math.cos(angle) * particle.speed * stepScale;
+                particle.y += (Math.sin(angle) * particle.speed + particle.sink) * stepScale;
+
+                if (particle.x < -50) particle.x = w + 50;
+                if (particle.x > w + 50) particle.x = -50;
+                if (particle.y < -50) particle.y = h + 50;
+                if (particle.y > h + 50) particle.y = -50;
+            });
+        }
+
+        function drawMarineSnow(time) {
+            ctx.save();
+            ctx.globalCompositeOperation = "lighter";
+
+            marineSnow.forEach(particle => {
+                ctx.globalAlpha =
+                    0.18 + (Math.sin(time * 0.0012 + particle.phase) + 1) * 0.28;
+                ctx.drawImage(
+                    particle.sprite.canvas,
+                    particle.x - particle.sprite.center,
+                    particle.y - particle.sprite.center
+                );
+            });
+
+            ctx.restore();
+        }
+
+        /* ==========================================
+           VIGNETTE
+        ========================================== */
+
+        function drawVignette() {
+            ctx.drawImage(vignetteCanvas, 0, 0);
+        }
+
+        /* ==========================================
+           LOOP
+        ========================================== */
+        const FIXED_STEP_SECONDS = 1 / 60;
+        const MAX_FRAME_DELTA_SECONDS = 0.1;
+        let previousFrameTime = null;
+        let simulationAccumulator = 0;
+        let simulationTime = 0;
+
+        function updateSimulation(time, stepScale) {
+            updateParticles(time, stepScale);
+            updateInteractionParticles(time, stepScale);
+            updateMarineSnow(time, stepScale);
+            drifters.forEach(d => d.update(time, stepScale));
+            cuttlefish.forEach(creature => creature.update(time, stepScale));
+        }
+
+        function animate(time) {
+            if (previousFrameTime === null) {
+                previousFrameTime = time;
+            }
+
+            const frameDelta = Math.min(
+                (time - previousFrameTime) / 1000,
+                MAX_FRAME_DELTA_SECONDS
+            );
+            previousFrameTime = time;
+            simulationAccumulator += frameDelta;
+
+            while (simulationAccumulator >= FIXED_STEP_SECONDS) {
+                simulationTime += FIXED_STEP_SECONDS * 1000;
+                updateSimulation(simulationTime, FIXED_STEP_SECONDS * 60);
+                simulationAccumulator -= FIXED_STEP_SECONDS;
+            }
+
+            drawBackground(time);
+            drawSurfaceLights(time);
+            if (habitatConfig.appearance.showSurfaceSmoke) {
+                drawSurfaceSmoke(time);
+            }
+            drawShimmer(time);
+            if (habitatConfig.appearance.showShadowClouds) {
+                drawShadowClouds(time);
+            }
+            drawVignette();
+            drawParticles();
+            drawInteractionParticles();
+            drawMarineSnow(time);
+            drifters.forEach(d => d.draw(time));
+            cuttlefish.forEach(creature => creature.draw(time));
+
+            requestAnimationFrame(
+                animate
+            );
+        }
+
+        requestAnimationFrame(animate);
+    </script>
+</body>
+</html>
