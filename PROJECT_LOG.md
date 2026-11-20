@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-11-19 — Shared background palette adjustments
+
+- **Challenges:** Background colors had diverged from the surface-light palette through a separate override track.
+- **What We Learned:** The existing palette interpolation already supports all daypart transitions for both background and surface lights.
+- **Changed Assumptions:** Background and surface lights should share the adjusted colors for each time of day.
+- **Decisions:** Move the evening and night color pairs into the existing palettes, add 19:00 as a normal frame, and use the same interpolated palette for both render paths.
+- **Open Questions:** Whether the shared evening and night colors retain the desired contrast on the target display.
+- **Next Experiment:** Review the 18:00–24:00 timelapse transitions on the target display.
+
 ## 2026-11-19 — Palette timelapse URL
 
 - **Challenges:** Preview a full day's color transitions without waiting on the local clock.
