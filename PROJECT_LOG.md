@@ -1,5 +1,77 @@
 # Project Log
 
+## 2026-11-19 — Palette timelapse URL
+
+- **Challenges:** Preview a full day's color transitions without waiting on the local clock.
+- **What We Learned:** The palette time can be accelerated independently of the habitat simulation.
+- **Changed Assumptions:** A debug URL parameter is sufficient; no visible controls or simulation-speed changes are needed.
+- **Decisions:** Support `?timelapse=60&startHour=17` for a 60-second palette day starting at 17:00; default the start hour to midnight.
+- **Open Questions:** None for the palette preview.
+- **Next Experiment:** Use the accelerated cycle to tune the evening and night transitions.
+
+## 2026-11-19 — Blue evening surface lights
+
+- **Challenges:** Keep surface-light shafts from reading white against the darker evening background.
+- **What We Learned:** Bright saturated blue palette stops remain blue after the existing white lift, without changing shaft geometry or intensity.
+- **Changed Assumptions:** The lights need a separate evening color track from the background.
+- **Decisions:** Use saturated blue surface-light colors from 20:00 to 22:00; leave the background palette and shaft behavior unchanged.
+- **Open Questions:** Whether this blue remains natural on the target display.
+- **Next Experiment:** Review the 20:00–22:00 lights on the target display.
+
+## 2026-11-19 — Blue-violet sunset background
+
+- **Challenges:** Keep the 19:00 lower field dark while carrying its blue hue into a brighter upper field.
+- **What We Learned:** The renderer orders palette colors by luminance, so the top swatch must be brighter than the lower one.
+- **Changed Assumptions:** The 19:00 background should be blue-violet over navy, while surface lights retain their original purple palette.
+- **Decisions:** Keep 18:00 violet over navy; set 19:00 to a brighter blue-violet over a slightly darker navy and leave surface lights unchanged.
+- **Open Questions:** Whether this contrast holds on the target display.
+- **Next Experiment:** Review the 18:00 and 19:00 transition at target resolution.
+
+## 2026-11-19 — Darker evening background
+
+- **Challenges:** Deepen the background after the evening purple without changing the surface lights that share its earlier palette.
+- **What We Learned:** Separate palette-frame overrides let the background and surface lights keep independent evening colors while using the same interpolation.
+- **Changed Assumptions:** The background can darken independently after sunset.
+- **Decisions:** Keep the original palette frames for surface lights; transition the background through violet at 20:00, navy at 22:00, and near-black at midnight.
+- **Open Questions:** Whether the near-black night palette retains enough habitat detail on the target display.
+- **Next Experiment:** Review late-night contrast on the target display.
+
+## 2026-11-19 — Uniform cuttlefish spots
+
+- **Challenges:** Remove the fin-line marking while preserving the preferred mantle spots on every cuttlefish.
+- **What We Learned:** The line and spot decorations were independently rendered, so removing the line path leaves the rest of the anatomy unaffected.
+- **Changed Assumptions:** Mixed markings were less effective than a consistent spotted appearance.
+- **Decisions:** Remove the marking trait and fin-ripple strokes; draw spots for all cuttlefish.
+- **Open Questions:** Whether the spots remain legible at the target display size.
+- **Next Experiment:** Review the spotted appearance on the target display.
+
+## 2026-11-19 — Cuttlefish marking variants
+
+- **Challenges:** Separate wavy fin markings from mantle spots without removing the cuttlefish's shared anatomy.
+- **What We Learned:** Fin ripples and spots are independent draw paths, so they can be selected as exclusive patterns.
+- **Changed Assumptions:** Pattern variety can be represented as a stable per-creature trait without adding reproduction or simulation systems.
+- **Decisions:** Assign alternating lines-or-dots markings when cuttlefish are created; retain their limbs and body outlines in both variants.
+- **Open Questions:** Whether the variants are distinct enough at the target display size.
+- **Next Experiment:** Observe the pattern mix on the target display.
+
+## 2026-11-19 — Smaller residents
+
+- **Challenges:** Reduce resident silhouettes without altering their movement or proportions.
+- **What We Learned:** Drifters and cuttlefish already draw inside save/restore scopes, allowing their complete visuals to be scaled locally.
+- **Changed Assumptions:** No simulation or per-creature size tuning is needed for a uniform reduction.
+- **Decisions:** Apply a shared 0.7 canvas scale in both resident draw paths.
+- **Open Questions:** Whether the smaller silhouettes remain clear at the target display size.
+- **Next Experiment:** Observe the habitat on the target display and confirm resident visibility.
+
+## 2026-11-19 — Time-aware surface-light color
+
+- **Challenges:** Keep surface-light color tied to the existing time palette without changing its shafts, drift, or opacity behavior.
+- **What We Learned:** The palette already interpolates continuously, while the surface-light gradients used fixed cyan stops.
+- **Changed Assumptions:** No new palette or renderer is needed for surface lights to transition with local time.
+- **Decisions:** Share the frame's interpolated palette with the existing surface-light draw path and use lightly lifted palette colors for its gradient stops.
+- **Open Questions:** Whether the time-aware tints remain smooth and performant over an extended run on the target display.
+- **Next Experiment:** Observe the transitions at night, dawn, day, and sunset on the target display and check performance.
+
 ## 2026-11-18 — Pointer-driven particle clouds
 
 - **Challenges:** Mouse/touch interactions should add visible activity without allowing transient particles or rendering work to grow without a bound, while also giving residents a reason to respond.
