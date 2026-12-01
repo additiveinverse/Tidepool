@@ -1,5 +1,11 @@
 # Project Log
 
+## 2026-12-01 — Jellyfish research 
+
+https://github.com/JoeShields312/jellyfish/tree/main
+
+
+
 ## 2026-11-19 — Shared background palette adjustments
 
 - **Challenges:** Background colors had diverged from the surface-light palette through a separate override track.
