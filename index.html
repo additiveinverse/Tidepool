@@ -14,17 +14,138 @@
             background: #000;
         }
 
-        canvas {
+        .habitat {
+            position: relative;
+            width: 100vw;
+            height: 100vh;
+            overflow: hidden;
+            background: #000;
+        }
+
+        .habitat canvas {
+            position: absolute;
+            inset: 0;
             display: block;
             width: 100vw;
             height: 100vh;
             touch-action: none;
         }
+
+        #environment { z-index: 1; }
+        #residents { z-index: 2;  }
+        #medium { z-index: 3;  }
+        #light { z-index: 4; mix-blend-mode: screen;}
+
+        .test-controls {
+            position: fixed;
+            top: 12px;
+            left: 12px;
+            z-index: 10;
+            width: 188px;
+            max-height: calc(100vh - 24px);
+            overflow-y: auto;
+            color: rgba(230, 246, 248, 0.92);
+            font: 12px/1.3 ui-monospace, "SFMono-Regular", Consolas, monospace;
+            background: rgba(4, 12, 20, 0.82);
+            border: 1px solid rgba(172, 224, 232, 0.18);
+            border-radius: 6px;
+            backdrop-filter: blur(8px);
+        }
+
+        .test-controls summary {
+            cursor: pointer;
+            padding: 8px 10px;
+            user-select: none;
+        }
+
+        .test-controls-body {
+            display: grid;
+            gap: 8px;
+            padding: 4px 10px 9px;
+            border-top: 1px solid rgba(172, 224, 232, 0.12);
+        }
+
+        .test-control-group {
+            display: grid;
+            gap: 4px;
+            min-width: 0;
+            margin: 0;
+            padding: 0;
+            border: 0;
+        }
+
+        .test-control-group + .test-control-group {
+            padding-top: 7px;
+            border-top: 1px solid rgba(172, 224, 232, 0.12);
+        }
+
+        .test-control-group legend {
+            margin-bottom: 2px;
+            padding: 0;
+            color: rgba(158, 222, 226, 0.78);
+            font-size: 10px;
+            text-transform: uppercase;
+        }
+
+        .test-controls label {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .test-controls input {
+            width: 16px;
+            height: 16px;
+            accent-color: #8edce2;
+        }
+
+        .test-controls .fps {
+            color: #9edee2;
+            font-variant-numeric: tabular-nums;
+        }
     </style>
 </head>
 
 <body>
-    <canvas id="tidepool"></canvas>
+    <div id="habitat" class="habitat">
+        <canvas id="environment"></canvas>
+        <canvas id="residents"></canvas>
+        <canvas id="medium"></canvas>
+        <canvas id="light"></canvas>
+    </div>
+
+    <details class="test-controls" open>
+        <summary>Performance tests <span class="fps" id="fpsReadout">-- fps</span></summary>
+        <div class="test-controls-body">
+            <fieldset class="test-control-group">
+                <legend>Layers</legend>
+                <label>Environment <input type="checkbox" data-test-toggle="environment" checked></label>
+                <label>Residents <input type="checkbox" data-test-toggle="residents" checked></label>
+                <label>Medium <input type="checkbox" data-test-toggle="medium" checked></label>
+                <label>Light <input type="checkbox" data-test-toggle="light" checked></label>
+            </fieldset>
+            <fieldset class="test-control-group">
+                <legend>Residents</legend>
+                <label>Drifters <input type="checkbox" data-test-toggle="drifters" checked></label>
+                <label>Cuttlefish <input type="checkbox" data-test-toggle="cuttlefish" checked></label>
+            </fieldset>
+            <fieldset class="test-control-group">
+                <legend>Ambient</legend>
+                <label>Particles <input type="checkbox" data-test-toggle="particles" checked></label>
+                <label>Marine snow <input type="checkbox" data-test-toggle="marineSnow" checked></label>
+                <label>Shimmer <input type="checkbox" data-test-toggle="shimmer" checked></label>
+                <label>Reflection mesh <input type="checkbox" data-test-toggle="reflectionMesh"></label>
+                <label>Vignette <input type="checkbox" data-test-toggle="vignette" checked></label>
+            </fieldset>
+            <fieldset class="test-control-group">
+                <legend>Lighting</legend>
+                <label>Volume <input type="checkbox" data-test-toggle="lightVolume" checked></label>
+                <label>Surface lights <input type="checkbox" data-test-toggle="surfaceLights" checked></label>
+                <label>Surface smoke <input type="checkbox" data-test-toggle="surfaceSmoke" checked></label>
+            </fieldset>
+        </div>
+    </details>
 
     <script>
         /*
@@ -58,11 +179,44 @@
         ================================================
         */
 
-        const canvas =
-            document.getElementById("tidepool");
+        const habitat =
+            document.getElementById("habitat");
+        const environmentCanvas =
+            document.getElementById("environment");
+        const residentsCanvas =
+            document.getElementById("residents");
+        const mediumCanvas =
+            document.getElementById("medium");
+        const lightCanvas =
+            document.getElementById("light");
 
-        const ctx =
-            canvas.getContext("2d");
+        const environmentCtx =
+            environmentCanvas.getContext("2d");
+        const residentsCtx =
+            residentsCanvas.getContext("2d");
+        const mediumCtx =
+            mediumCanvas.getContext("2d");
+        const lightCtx =
+            lightCanvas.getContext("2d");
+
+        let ctx = environmentCtx;
+
+        const testToggles = {
+            environment: true,
+            residents: true,
+            medium: true,
+            light: true,
+            drifters: true,
+            cuttlefish: true,
+            particles: true,
+            marineSnow: true,
+            shimmer: true,
+            reflectionMesh: false,
+            lightVolume: true,
+            surfaceLights: true,
+            surfaceSmoke: true,
+            vignette: true
+        };
 
         const habitatConfig = {
             seed: null,
@@ -70,7 +224,7 @@
             appearance: {
                 residentBioluminescence: 2,
                 showReflectionMesh: false,
-                showSurfaceSmoke: false,
+                showSurfaceSmoke: true,
                 showShadowClouds: false,
                 reflectionColumns: 18,
                 reflectionRows: 8
@@ -79,10 +233,13 @@
                 surfaceLights: 16,
                 surfaceAccentLights: 36,
                 surfaceSmokeParticlesPerCloud: 30,
+                surfaceSmokeParticleDivisor: 50,
+                surfaceSmokeBloomScale: 2.2,
+                lightVolumeDensity: 0.38,
                 shadowClouds: 28,
                 surfaceRipples: 36,
                 particleLayers: [
-                    { count: 200, speed: 0.1, size: 1, alpha: 1, depth: 0.12 },
+                    { count: 100, speed: 0.1, size: 1, alpha: 1, depth: 0.12 },
                     { count: 40, speed: 0.5, size: 1, alpha: 0.6, depth: 0.35 },
                     { count: 40, speed: 0.25, size: 2, alpha: 0.5, depth: 0.68 },
                     { count: 30, speed: 0.5, size: 4, alpha: 0.5, depth: 1 }
@@ -93,7 +250,7 @@
                 ]
             },
             populations: {
-                drifters: 30,
+                drifters: 20,
                 cuttlefishSwimScale: 1.5,
                 cuttlefishJetScale: 3,
                 cuttlefishLimbRange: [6, 9],
@@ -141,14 +298,37 @@
 
         let w;
         let h;
+        const layerRenderRates = {
+            environment: 20,
+            medium: 30
+        };
+        const lastLayerRender = {
+            environment: -Infinity,
+            medium: -Infinity
+        };
+
+        function shouldRenderLayer(layer, time) {
+            if (time - lastLayerRender[layer] < 1000 / layerRenderRates[layer]) {
+                return false;
+            }
+
+            lastLayerRender[layer] = time;
+            return true;
+        }
 
         function resize() {
             w =
-                canvas.width =
                 window.innerWidth;
             h =
-                canvas.height =
                 window.innerHeight;
+
+            lastLayerRender.environment = -Infinity;
+            lastLayerRender.medium = -Infinity;
+
+            [environmentCanvas, residentsCanvas, mediumCanvas, lightCanvas].forEach(layerCanvas => {
+                layerCanvas.width = w;
+                layerCanvas.height = h;
+            });
             resizeVignette();
         }
 
@@ -184,6 +364,40 @@
             resize
         );
         resize();
+        const fpsReadout = document.getElementById("fpsReadout");
+        let fpsFrameCount = 0;
+        let fpsWindowStart = performance.now();
+
+        document.querySelectorAll("[data-test-toggle]").forEach(control => {
+            control.addEventListener("change", () => {
+                const key = control.dataset.testToggle;
+                testToggles[key] = control.checked;
+
+                if (key === "environment" || key === "shimmer" || key === "reflectionMesh") {
+                    lastLayerRender.environment = -Infinity;
+                }
+                if (["medium", "particles", "marineSnow", "vignette"].includes(key)) {
+                    lastLayerRender.medium = -Infinity;
+                }
+                if (key === "surfaceSmoke") {
+                    habitatConfig.appearance.showSurfaceSmoke = control.checked;
+                }
+                if (key === "reflectionMesh") {
+                    habitatConfig.appearance.showReflectionMesh = control.checked;
+                }
+            });
+        });
+
+        function updateFps(time) {
+            fpsFrameCount++;
+            const elapsed = time - fpsWindowStart;
+
+            if (elapsed >= 500) {
+                fpsReadout.textContent = `${Math.round(fpsFrameCount * 1000 / elapsed)} fps`;
+                fpsFrameCount = 0;
+                fpsWindowStart = time;
+            }
+        }
 
         /* ==========================================
            MOUSE
@@ -518,21 +732,31 @@
         );
 
         const surfaceSmokeParticles = [];
-        surfaceAccentLights.forEach(light => {
-            for (let i = 0; i < habitatConfig.ambient.surfaceSmokeParticlesPerCloud; i++) {
-                const angle = random() * Math.PI * 2;
-                const spread = Math.sqrt(random()) * light.radius * 1.2;
+        const surfaceSmokeParticleCount = Math.max(
+            1,
+            Math.round(
+                surfaceAccentLights.length *
+                habitatConfig.ambient.surfaceSmokeParticlesPerCloud /
+                habitatConfig.ambient.surfaceSmokeParticleDivisor
+            )
+        );
+        for (let i = 0; i < surfaceSmokeParticleCount; i++) {
+            const light = surfaceAccentLights[
+                Math.floor(i * surfaceAccentLights.length / surfaceSmokeParticleCount)
+            ];
+            const angle = random() * Math.PI * 2;
+            const spread = Math.sqrt(random()) * light.radius * 1.2;
 
-                surfaceSmokeParticles.push({
-                    light,
-                    offsetX: Math.cos(angle) * spread,
-                    offsetY: Math.sin(angle) * spread * 0.85,
-                    phase: random() * Math.PI * 2,
-                    size: light.radius * (0.45 + random() * 0.45),
-                    opacity: 0.45 + random() * 0.35
-                });
-            }
-        });
+            surfaceSmokeParticles.push({
+                light,
+                offsetX: Math.cos(angle) * spread,
+                offsetY: Math.sin(angle) * spread * 0.85,
+                phase: random() * Math.PI * 2,
+                size: light.radius * (0.45 + random() * 0.45) *
+                    habitatConfig.ambient.surfaceSmokeBloomScale,
+                opacity: 0.45 + random() * 0.35
+            });
+        }
 
         const surfaceRipples = [];
         for (let i = 0; i < habitatConfig.ambient.surfaceRipples; i++) {
@@ -549,41 +773,6 @@
             });
         }
 
-
-        /* ==========================================
-           BLOBS
-        ========================================== */
-        function drawBlob(
-            x,
-            y,
-            radius,
-            color
-        ) {
-
-            const g =
-                ctx.createRadialGradient(
-                    x, y, 0,
-                    x, y, radius
-                );
-
-            g.addColorStop(0, color);
-            g.addColorStop(
-                1,
-                "rgba(0,0,0,0)"
-            );
-
-            ctx.fillStyle = g;
-            ctx.beginPath();
-            ctx.arc(
-                x,
-                y,
-                radius,
-                0,
-                Math.PI * 2
-            );
-
-            ctx.fill();
-        }
 
         /* ==========================================
            PARTICLES
@@ -785,8 +974,8 @@
             return heading + headingDifference * influence;
         }
 
-        canvas.addEventListener("pointerdown", event => {
-            const bounds = canvas.getBoundingClientRect();
+        habitat.addEventListener("pointerdown", event => {
+            const bounds = habitat.getBoundingClientRect();
             mouse.x = event.clientX - bounds.left;
             mouse.y = event.clientY - bounds.top;
             addParticleCloud(mouse.x, mouse.y);
@@ -796,7 +985,7 @@
         /* ==========================================
            BACKGROUND
         ========================================== */
-        function drawBackground(time, palette) {
+        function drawBackground(palette) {
             const luminance = color =>
                 color.r * 0.2126 +
                 color.g * 0.7152 +
@@ -833,57 +1022,6 @@
             ctx.fillStyle = gradient;
 
             ctx.fillRect(0, 0, w, h);
-
-            const breath =
-                (
-                    Math.sin(time * 0.00005) + 1
-                ) * 0.5;
-
-            ctx.globalCompositeOperation =
-                "lighter";
-
-            drawBlob(
-                w * 0.15 +
-                Math.sin(time * 0.00001) * 700,
-                h * 0.3,
-                5000,
-                `rgba(
-                    0,255,255,
-                    ${0.012 + breath * 0.01}
-                )`
-            );
-
-            drawBlob(
-                w * 0.75 +
-                Math.cos(time * 0.000008) * 900,
-                h * 0.6,
-                6000,
-                `rgba(
-                    180,120,255,
-                    ${0.01 + breath * 0.008}
-                )`
-            );
-
-            drawBlob(
-                w * 0.5 +
-                Math.sin(time * 0.000005) * 1100,
-                h * 0.5,
-                5500,
-                `rgba(
-                    120,255,180,
-                    ${0.008 + breath * 0.004}
-                )`
-            );
-
-            drawBlob(
-                mouse.x,
-                mouse.y,
-                250,
-                "rgba(180,255,255,0.03)"
-            );
-
-            ctx.globalCompositeOperation =
-                "source-over";
 
             const deep =
                 ctx.createLinearGradient(
@@ -1005,8 +1143,54 @@
             const highlightColor = blendColor(palette[0], { r: 230, g: 245, b: 255 }, 0.58);
             const depthColor = blendColor(palette[1], { r: 230, g: 245, b: 255 }, 0.48);
             surfaceLights.forEach(light =>
-                drawSurfaceLight(light, time, 0.78, 0.3, 0.8, highlightColor, depthColor)
+                drawSurfaceLight(light, time, 0.78, 0.3, 0.4, highlightColor, depthColor)
             );
+            ctx.restore();
+        }
+
+        function drawLightVolume(time, palette) {
+            ctx.save();
+            ctx.globalCompositeOperation = "screen";
+
+            const highlightColor = blendColor(palette[0], { r: 230, g: 245, b: 255 }, 0.46);
+            const depthColor = blendColor(palette[1], { r: 230, g: 245, b: 255 }, 0.34);
+            const density = habitatConfig.ambient.lightVolumeDensity;
+
+            for (let i = 0; i < 5; i++) {
+                const phase = time * 0.000035 + i * 1.37;
+                const bandTop = h * (0.08 + i * 0.16);
+                const bandDepth = h * (0.16 + i * 0.025);
+                const drift = Math.sin(phase) * w * 0.018;
+                const gradient = ctx.createLinearGradient(0, bandTop, 0, bandTop + bandDepth);
+
+                gradient.addColorStop(0, rgbaColor(highlightColor, density * 0.018));
+                gradient.addColorStop(0.52, rgbaColor(depthColor, density * 0.012));
+                gradient.addColorStop(1, rgbaColor(depthColor, 0));
+
+                ctx.fillStyle = gradient;
+                ctx.beginPath();
+                ctx.moveTo(drift - w * 0.08, bandTop);
+                ctx.bezierCurveTo(
+                    w * 0.22 + drift,
+                    bandTop - h * 0.025,
+                    w * 0.68 - drift,
+                    bandTop + bandDepth * 0.62,
+                    w * 1.08 - drift,
+                    bandTop + bandDepth
+                );
+                ctx.lineTo(w * 1.08 - drift, bandTop + bandDepth * 1.08);
+                ctx.bezierCurveTo(
+                    w * 0.68 - drift,
+                    bandTop + bandDepth * 0.78,
+                    w * 0.22 + drift,
+                    bandTop + h * 0.02,
+                    -w * 0.08 + drift,
+                    bandTop
+                );
+                ctx.closePath();
+                ctx.fill();
+            }
+
             ctx.restore();
         }
 
@@ -1025,13 +1209,17 @@
                     particle.offsetX + Math.sin(tidePhase + particle.phase) * light.radius * 0.04;
                 const y = light.y + Math.sin(tidePhase * 0.7 + 0.9) * 8 +
                     particle.offsetY + Math.cos(tidePhase + particle.phase) * light.radius * 0.025;
+                const currentAngle = flowAngle(x, y, time);
+                const flowSway = Math.sin(time * 0.00018 + particle.phase) * light.radius * 0.12;
+                const bloomX = x + Math.cos(currentAngle) * flowSway;
+                const bloomY = y + Math.sin(currentAngle) * flowSway;
                 const size = particle.size * breath;
 
                 ctx.globalAlpha = pulse * particle.opacity;
                 ctx.drawImage(
                     surfaceSmokeSprite,
-                    x - size * 0.5,
-                    y - size * 0.5,
+                    bloomX - size * 0.5,
+                    bloomY - size * 0.5,
                     size,
                     size
                 );
@@ -1049,17 +1237,18 @@
 
         function resizeShimmerSprite() {
             shimmerSprite.width = w + shimmerPadding * 2;
-            shimmerSprite.height = 80 + shimmerPadding * 2;
+            shimmerSprite.height = 220 + shimmerPadding * 2;
             const g = shimmerCtx.createLinearGradient(
                 0, shimmerPadding,
-                0, shimmerPadding + 80
+                0, shimmerPadding + 220
             );
-            g.addColorStop(0, "rgba(255,255,255,0)");
-            g.addColorStop(0.4, "rgba(180,255,255,0.025)");
-            g.addColorStop(1, "rgba(255,255,255,0)");
-            shimmerCtx.filter = "blur(12px)";
+            g.addColorStop(0, "rgba(0,0,0,0)");
+            g.addColorStop(0.38, "rgba(0,0,0,0.14)");
+            g.addColorStop(0.62, "rgba(0,0,0,0.09)");
+            g.addColorStop(1, "rgba(0,0,0,0)");
+            shimmerCtx.filter = "blur(18px)";
             shimmerCtx.fillStyle = g;
-            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 80);
+            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 220);
             shimmerCtx.filter = "none";
         }
 
@@ -1173,30 +1362,44 @@
         function drawShimmer(time) {
 
             ctx.save();
-            ctx.globalCompositeOperation =
-                "lighter";
+            ctx.globalCompositeOperation = "source-over";
 
-            const bands = 10;
+            const drawShimmerField = (angle, phaseOffset, opacity) => {
+                ctx.save();
+                ctx.translate(w / 2, h / 2);
+                ctx.rotate(angle * Math.PI / 180);
+                ctx.translate(-w / 2, -h / 2);
+                ctx.globalAlpha = opacity;
 
-            for (
-                let i = 0;
-                i < bands;
-                i++
-            ) {
-                const bandPosition = Math.pow(i / bands, 1.35);
-                const y =
-                    bandPosition * h +
-                    Math.sin(
-                        time * 0.0001 +
-                        i * 0.8
-                    ) * 80;
+                const bands = 10;
+                for (let i = 0; i < bands; i++) {
+                    const bandPosition = Math.pow(i / bands, 1.35);
+                    const y =
+                        bandPosition * h +
+                        Math.sin(
+                            time * 0.000055 +
+                            i * 0.8 +
+                            phaseOffset
+                        ) * 80;
 
-                ctx.drawImage(
-                    shimmerSprite,
-                    -shimmerPadding,
-                    y - 40 - shimmerPadding
-                );
-            }
+                    const widthPulse =
+                        0.85 +
+                        (Math.sin(time * 0.00003 + i * 0.55 + phaseOffset) + 1) * 0.42;
+                    const drawHeight = 220 * widthPulse;
+
+                    ctx.drawImage(
+                        shimmerSprite,
+                        -shimmerPadding,
+                        y - drawHeight * 0.5,
+                        shimmerSprite.width,
+                        drawHeight
+                    );
+                }
+                ctx.restore();
+            };
+
+            drawShimmerField(42, 0, 0.9);
+            drawShimmerField(52, 1.1, 0.58);
 
             if (habitatConfig.appearance.showReflectionMesh) {
                 drawWaveTessellation(time);
@@ -1285,11 +1488,19 @@
                     Math.PI *
                     2;
 
-                this.color = [
-                    120 + this.depth * 115,
-                    170 + this.depth * 75,
-                    220 + this.depth * 35
+                const drifterGlowColors = [
+                    [175, 255, 255],
+                    [95, 205, 255],
+                    [145, 255, 205]
                 ];
+                const baseColor = drifterGlowColors[
+                    Math.floor(random() * drifterGlowColors.length)
+                ];
+                const depthLift = this.depth * 12;
+
+                this.color = baseColor.map(channel =>
+                    Math.min(255, Math.round(channel + depthLift))
+                );
 
             }
 
@@ -1373,7 +1584,7 @@
                             ${r},
                             ${g},
                             ${b},
-                            ${0.01 * (i / 8) * habitatConfig.appearance.residentBioluminescence}
+                            ${0.006 * (i / 8) * habitatConfig.appearance.residentBioluminescence}
                             )`;
                     ctx.arc(
                         0,
@@ -1381,7 +1592,7 @@
 
                         this.size *
                         i *
-                        3 *
+                        2.25 *
                         pulse,
 
                         0,
@@ -1402,7 +1613,7 @@
                         ${r},
                         ${g},
                         ${b},
-                        ${0.12 * habitatConfig.appearance.residentBioluminescence}
+                        ${0.072 * habitatConfig.appearance.residentBioluminescence}
                     )`;
 
                 ctx.arc(
@@ -1973,14 +2184,24 @@
         let simulationTime = 0;
 
         function updateSimulation(time, stepScale) {
-            updateParticles(time, stepScale);
+            if (testToggles.particles) {
+                updateParticles(time, stepScale);
+            }
             updateInteractionParticles(time, stepScale);
-            updateMarineSnow(time, stepScale);
-            drifters.forEach(d => d.update(time, stepScale));
-            cuttlefish.forEach(creature => creature.update(time, stepScale));
+            if (testToggles.marineSnow) {
+                updateMarineSnow(time, stepScale);
+            }
+            if (testToggles.drifters) {
+                drifters.forEach(d => d.update(time, stepScale));
+            }
+            if (testToggles.cuttlefish) {
+                cuttlefish.forEach(creature => creature.update(time, stepScale));
+            }
         }
 
         function animate(time) {
+            updateFps(time);
+
             if (previousFrameTime === null) {
                 previousFrameTime = time;
             }
@@ -2001,21 +2222,64 @@
             const now = new Date();
             const paletteHour = getPaletteHour(now);
             const palette = getCurrentPalette(paletteFrames, paletteHour);
-            drawBackground(time, palette);
-            drawSurfaceLights(time, palette);
-            if (habitatConfig.appearance.showSurfaceSmoke) {
-                drawSurfaceSmoke(time);
+
+            if (shouldRenderLayer("environment", time)) {
+                ctx = environmentCtx;
+                environmentCtx.clearRect(0, 0, w, h);
+                if (testToggles.environment) {
+                    drawBackground(palette);
+                    if (habitatConfig.appearance.showShadowClouds) {
+                        drawShadowClouds(time);
+                    }
+                    if (testToggles.shimmer) {
+                        drawShimmer(time);
+                    }
+                }
             }
-            drawShimmer(time);
-            if (habitatConfig.appearance.showShadowClouds) {
-                drawShadowClouds(time);
+
+            ctx = residentsCtx;
+            residentsCtx.clearRect(0, 0, w, h);
+            if (testToggles.residents) {
+                if (testToggles.drifters) {
+                    drifters.forEach(d => d.draw(time));
+                }
+                if (testToggles.cuttlefish) {
+                    cuttlefish.forEach(creature => creature.draw(time));
+                }
             }
-            drawVignette();
-            drawParticles();
-            drawInteractionParticles();
-            drawMarineSnow(time);
-            drifters.forEach(d => d.draw(time));
-            cuttlefish.forEach(creature => creature.draw(time));
+
+            if (shouldRenderLayer("medium", time)) {
+                ctx = mediumCtx;
+                mediumCtx.clearRect(0, 0, w, h);
+                if (testToggles.medium) {
+                    if (testToggles.particles) {
+                        drawParticles();
+                    }
+                    drawInteractionParticles();
+                    if (testToggles.marineSnow) {
+                        drawMarineSnow(time);
+                    }
+                    if (testToggles.vignette) {
+                        drawVignette();
+                    }
+                }
+            }
+
+            ctx = lightCtx;
+            lightCtx.clearRect(0, 0, w, h);
+            if (testToggles.light) {
+                if (testToggles.lightVolume) {
+                    drawLightVolume(time, palette);
+                }
+
+                const surfaceLightActive = paletteHour < 18;
+                if (testToggles.surfaceLights && surfaceLightActive) {
+                    drawSurfaceLights(time, palette);
+                }
+                if (testToggles.surfaceSmoke && habitatConfig.appearance.showSurfaceSmoke && surfaceLightActive) {
+                    drawSurfaceSmoke(time);
+                }
+            }
 
             requestAnimationFrame(
                 animate

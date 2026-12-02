@@ -1,8 +1,13 @@
 # Project Log
 
-## 2026-12-01 — Jellyfish research 
+## 2026-12-01 — Habitat rendering, lighting, and performance
 
-https://github.com/JoeShields312/jellyfish/tree/main
+- **Challenges:** Add depth, visual variation, and ambient motion while preserving the 2D habitat and keeping the kiosk workload tunable.
+- **What We Learned:** Four stacked canvases separate environment, residents, medium effects, and light without a renderer rewrite. Cached sprites and retained canvas contents enable cheaper redraws, while `flowAngle(x, y, time)` provides a local current direction for motion.
+- **Changed Assumptions:** The fixed-step simulation can remain at 60 Hz while slower visual layers redraw independently; subtle atmosphere can come from overlapping gradients rather than more complex 3D rendering.
+- **Decisions:** Keep the base environment as a clean palette-driven vertical gradient with shadow clouds off. Keep environment, residents, medium, and light on separate canvases; target 20 FPS for environment and 30 FPS for medium, leaving residents and light on the display cadence. Add layer/system toggles grouped by layers, residents, ambient effects, and lighting, plus an FPS readout and a reflection-mesh toggle that defaults off. Use a five-band volume veil and slow angled shimmer; keep surface shafts subdued and day-limited. Reduce surface smoke from 1,080 sprites to about 22 blooms, scale blooms 2.2x, and add bounded flow-aligned sway. Give drifters randomized aqua/cyan/mint glow and reduce their halo and mid-aura intensity. Preserve the fixed-step simulation and current field. Jellyfish prototype reference: https://github.com/JoeShields312/jellyfish/tree/main.
+- **Open Questions:** Measure whole-scene performance and motion quality on the target kiosk; check smoke softness, shimmer orientation in portrait and landscape, volume readability through day/night, and drifter color/glow balance.
+- **Next Experiment:** Compare isolated layer toggles with the combined scene on the target display, then tune only effects that look uneven or remain costly before starting the jellyfish prototype.
 
 
 

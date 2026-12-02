@@ -187,6 +187,9 @@ Keep this refactor focused.
 ## Reference
 
 https://github.com/JoeShields312/jellyfish
+https://jellyfish-eight.vercel.app/
+https://akirodic.com/p/chrysaora/
+https://github.com/arodic/Chrysaora
 
 We are stealing ideas.
 
