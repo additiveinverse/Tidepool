@@ -94,10 +94,19 @@
             gap: 8px;
         }
 
-        .test-controls input {
+        .test-controls input[type="checkbox"] {
             width: 16px;
             height: 16px;
             accent-color: #8edce2;
+        }
+
+        .test-controls input[type="range"] {
+            width: 100%;
+            accent-color: #8edce2;
+        }
+
+        .test-controls output {
+            font-variant-numeric: tabular-nums;
         }
 
         .test-controls .fps {
@@ -139,8 +148,18 @@
                 <label>Vignette <input type="checkbox" data-test-toggle="vignette" checked></label>
             </fieldset>
             <fieldset class="test-control-group">
+                <legend>Shimmer tuning</legend>
+                <label for="shimmerAngle">Angle <output id="shimmerAngleValue">80°</output></label>
+                <input id="shimmerAngle" type="range" min="0" max="180" step="1" value="80">
+                <label for="shimmerAngleOffset">Angle offset <output id="shimmerAngleOffsetValue">-5°</output></label>
+                <input id="shimmerAngleOffset" type="range" min="-90" max="90" step="1" value="-5">
+                <label for="shimmerPosition">Position <output id="shimmerPositionValue">0%</output></label>
+                <input id="shimmerPosition" type="range" min="-100" max="100" step="1" value="0">
+                <label for="shimmerPhase">Phase offset <output id="shimmerPhaseValue">1.31 rad</output></label>
+                <input id="shimmerPhase" type="range" min="0" max="6.28" step="0.01" value="1.31">
+            </fieldset>
+            <fieldset class="test-control-group">
                 <legend>Lighting</legend>
-                <label>Volume <input type="checkbox" data-test-toggle="lightVolume" checked></label>
                 <label>Surface lights <input type="checkbox" data-test-toggle="surfaceLights" checked></label>
                 <label>Surface smoke <input type="checkbox" data-test-toggle="surfaceSmoke" checked></label>
             </fieldset>
@@ -212,7 +231,6 @@
             marineSnow: true,
             shimmer: true,
             reflectionMesh: false,
-            lightVolume: true,
             surfaceLights: true,
             surfaceSmoke: true,
             vignette: true
@@ -235,7 +253,6 @@
                 surfaceSmokeParticlesPerCloud: 30,
                 surfaceSmokeParticleDivisor: 50,
                 surfaceSmokeBloomScale: 2.2,
-                lightVolumeDensity: 0.38,
                 shadowClouds: 28,
                 surfaceRipples: 36,
                 particleLayers: [
@@ -1148,52 +1165,6 @@
             ctx.restore();
         }
 
-        function drawLightVolume(time, palette) {
-            ctx.save();
-            ctx.globalCompositeOperation = "screen";
-
-            const highlightColor = blendColor(palette[0], { r: 230, g: 245, b: 255 }, 0.46);
-            const depthColor = blendColor(palette[1], { r: 230, g: 245, b: 255 }, 0.34);
-            const density = habitatConfig.ambient.lightVolumeDensity;
-
-            for (let i = 0; i < 5; i++) {
-                const phase = time * 0.000035 + i * 1.37;
-                const bandTop = h * (0.08 + i * 0.16);
-                const bandDepth = h * (0.16 + i * 0.025);
-                const drift = Math.sin(phase) * w * 0.018;
-                const gradient = ctx.createLinearGradient(0, bandTop, 0, bandTop + bandDepth);
-
-                gradient.addColorStop(0, rgbaColor(highlightColor, density * 0.018));
-                gradient.addColorStop(0.52, rgbaColor(depthColor, density * 0.012));
-                gradient.addColorStop(1, rgbaColor(depthColor, 0));
-
-                ctx.fillStyle = gradient;
-                ctx.beginPath();
-                ctx.moveTo(drift - w * 0.08, bandTop);
-                ctx.bezierCurveTo(
-                    w * 0.22 + drift,
-                    bandTop - h * 0.025,
-                    w * 0.68 - drift,
-                    bandTop + bandDepth * 0.62,
-                    w * 1.08 - drift,
-                    bandTop + bandDepth
-                );
-                ctx.lineTo(w * 1.08 - drift, bandTop + bandDepth * 1.08);
-                ctx.bezierCurveTo(
-                    w * 0.68 - drift,
-                    bandTop + bandDepth * 0.78,
-                    w * 0.22 + drift,
-                    bandTop + h * 0.02,
-                    -w * 0.08 + drift,
-                    bandTop
-                );
-                ctx.closePath();
-                ctx.fill();
-            }
-
-            ctx.restore();
-        }
-
         function drawSurfaceSmoke(time) {
             ctx.save();
             ctx.globalCompositeOperation = "screen";
@@ -1234,6 +1205,27 @@
         const shimmerSprite = document.createElement("canvas");
         const shimmerCtx = shimmerSprite.getContext("2d");
         const shimmerPadding = 36;
+        const shimmerSettings = {
+            angle: 80,
+            angleOffset: -5,
+            position: 0,
+            phase: 1.31
+        };
+
+        [
+            ["shimmerAngle", "angle", "°"],
+            ["shimmerAngleOffset", "angleOffset", "°"],
+            ["shimmerPosition", "position", "%"],
+            ["shimmerPhase", "phase", " rad"]
+        ].forEach(([id, key, unit]) => {
+            const control = document.getElementById(id);
+            const output = document.getElementById(`${id}Value`);
+            control.addEventListener("input", () => {
+                shimmerSettings[key] = Number(control.value);
+                output.textContent = `${control.value}${unit}`;
+                lastLayerRender.environment = -Infinity;
+            });
+        });
 
         function resizeShimmerSprite() {
             shimmerSprite.width = w + shimmerPadding * 2;
@@ -1375,7 +1367,7 @@
                 for (let i = 0; i < bands; i++) {
                     const bandPosition = Math.pow(i / bands, 1.35);
                     const y =
-                        bandPosition * h +
+                        (bandPosition + shimmerSettings.position / 100) * h +
                         Math.sin(
                             time * 0.000055 +
                             i * 0.8 +
@@ -1398,8 +1390,8 @@
                 ctx.restore();
             };
 
-            drawShimmerField(42, 0, 0.9);
-            drawShimmerField(52, 1.1, 0.58);
+            drawShimmerField(shimmerSettings.angle, 0, 0.9);
+            drawShimmerField(shimmerSettings.angle + shimmerSettings.angleOffset, shimmerSettings.phase, 0.5);
 
             if (habitatConfig.appearance.showReflectionMesh) {
                 drawWaveTessellation(time);
@@ -2268,10 +2260,6 @@
             ctx = lightCtx;
             lightCtx.clearRect(0, 0, w, h);
             if (testToggles.light) {
-                if (testToggles.lightVolume) {
-                    drawLightVolume(time, palette);
-                }
-
                 const surfaceLightActive = paletteHour < 18;
                 if (testToggles.surfaceLights && surfaceLightActive) {
                     drawSurfaceLights(time, palette);

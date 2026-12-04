@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-03 — Shimmer tuning and volume removal
+
+- **Challenges:** The volume veil was not visually useful, while the two overlapping shimmer fields needed interactive tuning.
+- **What We Learned:** Shimmer fields rotate independently and use a shared cached gradient sprite; their spacing is calculated before rotation, so a position shift moves each field along its own rotated band axis.
+- **Changed Assumptions:** The five-band volume veil is not needed for the current lighting pass; surface lights and smoke remain separate effects.
+- **Decisions:** Remove the volume renderer and toggle. Expose the first field's angle, the second field's relative angle, a shared position shift as a percentage of viewport height, and the second field's phase offset. Keep the existing field angles and phase as defaults; controls are session-only.
+- **Open Questions:** Which settings look best in portrait and landscape on the target display?
+- **Next Experiment:** Tune the shimmer in the integrated browser and review it alongside the remaining lighting on the kiosk.
+
 ## 2026-12-01 — Habitat rendering, lighting, and performance
 
 - **Challenges:** Add depth, visual variation, and ambient motion while preserving the 2D habitat and keeping the kiosk workload tunable.
