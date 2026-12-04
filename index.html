@@ -31,10 +31,22 @@
             touch-action: none;
         }
 
-        #environment { z-index: 1; }
-        #residents { z-index: 2;  }
-        #medium { z-index: 3;  }
-        #light { z-index: 4; mix-blend-mode: screen;}
+        #environment {
+            z-index: 1;
+        }
+
+        #residents {
+            z-index: 2;
+        }
+
+        #medium {
+            z-index: 3;
+        }
+
+        #light {
+            z-index: 4;
+            mix-blend-mode: screen;
+        }
 
         .test-controls {
             position: fixed;
@@ -74,7 +86,7 @@
             border: 0;
         }
 
-        .test-control-group + .test-control-group {
+        .test-control-group+.test-control-group {
             padding-top: 7px;
             border-top: 1px solid rgba(172, 224, 232, 0.12);
         }
@@ -240,37 +252,37 @@
             seed: null,
             clockOffsetHours: 0,
             appearance: {
-                residentBioluminescence: 2,
+                residentBioluminescence: 3,
                 showReflectionMesh: false,
                 showSurfaceSmoke: true,
                 showShadowClouds: false,
-                reflectionColumns: 18,
-                reflectionRows: 8
+                reflectionColumns: 200,
+                reflectionRows: 7
             },
             ambient: {
-                surfaceLights: 16,
-                surfaceAccentLights: 36,
-                surfaceSmokeParticlesPerCloud: 30,
-                surfaceSmokeParticleDivisor: 50,
-                surfaceSmokeBloomScale: 2.2,
+                surfaceLights: 60,
+                surfaceAccentLights: 30,
+                surfaceSmokeParticlesPerCloud: 10,
+                surfaceSmokeParticleDivisor: 10,
+                surfaceSmokeBloomScale: 8,
                 shadowClouds: 28,
                 surfaceRipples: 36,
                 particleLayers: [
                     { count: 100, speed: 0.1, size: 1, alpha: 1, depth: 0.12 },
-                    { count: 40, speed: 0.5, size: 1, alpha: 0.6, depth: 0.35 },
-                    { count: 40, speed: 0.25, size: 2, alpha: 0.5, depth: 0.68 },
-                    { count: 30, speed: 0.5, size: 4, alpha: 0.5, depth: 1 }
+
+                    { count: 80, speed: 0.2, size: 2, alpha: 0.5, depth: 0.68 },
+                    { count: 30, speed: 0.35, size: 4, alpha: 0.5, depth: 1 }
                 ],
                 marineSnowLayers: [
-                    { count: 64, size: 1.25, alpha: 0.75 },
-                    { count: 20, size: 2, alpha: 0.6 }
+                    { count: 164, size: 1.25, alpha: 1 },
+                    { count: 40, size: 2, alpha: 0.6 }
                 ]
             },
             populations: {
-                drifters: 20,
+                drifters: 24,
                 cuttlefishSwimScale: 1.5,
                 cuttlefishJetScale: 3,
-                cuttlefishLimbRange: [6, 9],
+                cuttlefishLimbRange: [6, 10],
                 cuttlefishStarts: [
                     [0.58, 0.42],
                     [0.25, 0.28],
@@ -1229,10 +1241,10 @@
 
         function resizeShimmerSprite() {
             shimmerSprite.width = w + shimmerPadding * 2;
-            shimmerSprite.height = 220 + shimmerPadding * 2;
+            shimmerSprite.height = 180 + shimmerPadding * 3;
             const g = shimmerCtx.createLinearGradient(
                 0, shimmerPadding,
-                0, shimmerPadding + 220
+                0, shimmerPadding + 180
             );
             g.addColorStop(0, "rgba(0,0,0,0)");
             g.addColorStop(0.38, "rgba(0,0,0,0.14)");
@@ -1240,7 +1252,7 @@
             g.addColorStop(1, "rgba(0,0,0,0)");
             shimmerCtx.filter = "blur(18px)";
             shimmerCtx.fillStyle = g;
-            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 220);
+            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 180);
             shimmerCtx.filter = "none";
         }
 
@@ -1397,7 +1409,7 @@
                 drawWaveTessellation(time);
             }
 
-            ctx.globalCompositeOperation = "screen";
+            ctx.globalCompositeOperation = "overlay";
             ctx.lineCap = "round";
 
             const showHorizontalRipples = false;
@@ -2005,7 +2017,6 @@
         /* ==========================================
            PARTICLES
         ========================================== */
-
         function updateParticles(time, stepScale) {
             particles.forEach(p => {
 
