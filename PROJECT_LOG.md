@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Surface lights follow shimmer angle
+
+- **Challenges:** Beams were drawn straight down while shimmer bands were rotated, so the two looked misaligned.
+- **What We Learned:** Beam geometry was in absolute x coordinates; rotating about the surface anchor `(x, 0)` keeps position identical and only changes direction. A canvas rotation of `a - 90°` maps straight-down onto direction angle `a`.
+- **Changed Assumptions:** Shimmer angle controls now affect more than the shimmer layer.
+- **Decisions:** Beam direction = `angle + angleOffset` (default 75°, slightly tilted from vertical). Glow blobs remain radial and unrotated.
+- **Open Questions:** Should beams use only `angle`, or the average of both shimmer fields? Should long tilted beams be clipped at the tank edges?
+- **Next Experiment:** Sweep the angle slider and compare beam and shimmer alignment.
+
 ## 2026-12-05 — Shimmer loop speed and portrait coverage
 
 - **Challenges:** Shimmer drifted over ~2–3 minutes, and band placement looked off in portrait vs landscape.

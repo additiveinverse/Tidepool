@@ -1185,27 +1185,32 @@
             beam.addColorStop(1, rgbaColor(depthColor, 0));
 
             ctx.fillStyle = beam;
+            // Pivot at the beam's surface anchor so position is unchanged and only the direction follows the shimmer angle
+            ctx.save();
+            ctx.translate(x, 0);
+            ctx.rotate((shimmerSettings.angle + shimmerSettings.angleOffset - 90) * Math.PI / 180);
             ctx.beginPath();
-            ctx.moveTo(x - beamWidth * 0.35, 0);
+            ctx.moveTo(-beamWidth * 0.35, 0);
             ctx.bezierCurveTo(
-                x - beamWidth * 0.8,
+                -beamWidth * 0.8,
                 beamDepth * 0.28,
-                x + sway - beamWidth,
+                sway - beamWidth,
                 beamDepth * 0.72,
-                x + sway - beamWidth * 0.65,
+                sway - beamWidth * 0.65,
                 beamDepth
             );
-            ctx.lineTo(x + sway + beamWidth * 0.65, beamDepth);
+            ctx.lineTo(sway + beamWidth * 0.65, beamDepth);
             ctx.bezierCurveTo(
-                x + sway + beamWidth,
+                sway + beamWidth,
                 beamDepth * 0.72,
-                x + beamWidth * 0.8,
+                beamWidth * 0.8,
                 beamDepth * 0.28,
-                x + beamWidth * 0.35,
+                beamWidth * 0.35,
                 0
             );
             ctx.closePath();
             ctx.fill();
+            ctx.restore();
 
             const highlightAngle = light.offset + time * 0.00008;
             const highlightX = x + Math.cos(highlightAngle) * light.radius * 0.32;
