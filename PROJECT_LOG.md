@@ -1,5 +1,12 @@
 # Project Log
 
+## 2026-12-05 — Soft beam tops at steep angles
+
+- **Challenges:** Near sunset (angle approaching 180°) the beam's flat top edge, perpendicular to its direction, appeared inside the screen.
+- **What We Learned:** Rotating around the surface anchor `(x, 0)` leaves a hard start edge that is only hidden when the beam is near vertical.
+- **Decisions:** Beams now start 20% of their length "before" the anchor with a gradient that fades in from transparent, so no edge is ever visible. The anchor and beam position are unchanged.
+- **Open Questions:** Beams at near-horizontal angles may still look too grazing; consider clamping the sun range.
+
 ## 2026-12-05 — Fewer surface lights
 
 - **Decisions:** `habitatConfig.ambient.surfaceLights` 60 → 30. Only the beam lights are halved; the 30 accent lights that drive surface smoke are untouched.
