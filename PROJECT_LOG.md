@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Interactive palette timelapse
+
+- **Challenges:** Preview and tune day/night transitions without editing the URL or changing the habitat simulation speed.
+- **What We Learned:** Palette time can be anchored independently from the simulation; changing the day length must retain the current palette hour to avoid a visual jump.
+- **Changed Assumptions:** The URL-only preview is not sufficient for interactive exploration.
+- **Decisions:** Add session-only start/pause, live-clock, day-length, and time-of-day controls to the existing test panel. Scrubbing from live time pauses at the selected hour; returning to the live clock restores normal time. Preserve existing `timelapse` and `startHour` URLs.
+- **Open Questions:** Which day lengths and palette transitions are most useful for guiding visual tuning on the target display?
+- **Next Experiment:** Use the integrated browser controls to inspect and tune the palette across a full day.
+
 ## 2026-12-03 — Shimmer tuning and volume removal
 
 - **Challenges:** The volume veil was not visually useful, while the two overlapping shimmer fields needed interactive tuning.

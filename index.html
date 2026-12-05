@@ -117,6 +117,15 @@
             accent-color: #8edce2;
         }
 
+        .test-controls input[type="number"] {
+            width: 70px;
+        }
+
+        .timelapse-buttons {
+            display: flex;
+            gap: 6px;
+        }
+
         .test-controls output {
             font-variant-numeric: tabular-nums;
         }
@@ -139,6 +148,18 @@
     <details class="test-controls" open>
         <summary>Performance tests <span class="fps" id="fpsReadout">-- fps</span></summary>
         <div class="test-controls-body">
+            <fieldset class="test-control-group">
+                <legend>Palette timelapse</legend>
+                <label for="timelapseDuration">Seconds per day
+                    <input id="timelapseDuration" type="number" min="0" step="any" value="60" required>
+                </label>
+                <label for="timelapseHour">Time of day <output id="timelapseHourValue" aria-live="off"></output></label>
+                <input id="timelapseHour" type="range" min="0" max="1439" step="1" value="0">
+                <div class="timelapse-buttons">
+                    <button id="timelapsePlay" type="button">Start</button>
+                    <button id="timelapseLive" type="button">Live clock</button>
+                </div>
+            </fieldset>
             <fieldset class="test-control-group">
                 <legend>Layers</legend>
                 <label>Environment <input type="checkbox" data-test-toggle="environment" checked></label>
@@ -305,14 +326,17 @@
 
         const paletteTimeParams = new URLSearchParams(window.location.search);
         const requestedTimelapseSeconds = Number(paletteTimeParams.get("timelapse"));
-        const paletteTimelapseSeconds = Number.isFinite(requestedTimelapseSeconds) && requestedTimelapseSeconds > 0
+        let paletteTimelapseSeconds = Number.isFinite(requestedTimelapseSeconds) && requestedTimelapseSeconds > 0
             ? requestedTimelapseSeconds
-            : 0;
+            : 60;
         const requestedStartHour = Number(paletteTimeParams.get("startHour"));
-        const paletteTimelapseStartHour = Number.isFinite(requestedStartHour)
+        let paletteTimelapseStartHour = Number.isFinite(requestedStartHour)
             ? ((requestedStartHour % 24) + 24) % 24
             : 0;
-        const paletteTimelapseStartedAt = performance.now();
+        let paletteTimelapseStartedAt = performance.now();
+        let paletteTimelapseMode = Number.isFinite(requestedTimelapseSeconds) && requestedTimelapseSeconds > 0
+            ? "playing"
+            : "live";
 
         let randomState = (habitatConfig.seed ?? Date.now()) >>> 0;
         function random() {
@@ -530,10 +554,13 @@
         }
 
         function getPaletteHour(now = new Date()) {
-            if (paletteTimelapseSeconds > 0) {
+            if (paletteTimelapseMode === "playing") {
                 const elapsedSeconds = (performance.now() - paletteTimelapseStartedAt) / 1000;
                 const elapsedHours = elapsedSeconds * 24 / paletteTimelapseSeconds;
                 return ((paletteTimelapseStartHour + elapsedHours) % 24 + 24) % 24;
+            }
+            if (paletteTimelapseMode === "paused") {
+                return paletteTimelapseStartHour;
             }
 
             const systemHour =
@@ -543,6 +570,69 @@
                 now.getMilliseconds() / 3600000;
             return ((systemHour + habitatConfig.clockOffsetHours) % 24 + 24) % 24;
         }
+
+        const timelapseDuration = document.getElementById("timelapseDuration");
+        const timelapseHour = document.getElementById("timelapseHour");
+        const timelapseHourValue = document.getElementById("timelapseHourValue");
+        const timelapsePlay = document.getElementById("timelapsePlay");
+        const timelapseLive = document.getElementById("timelapseLive");
+        timelapseDuration.value = paletteTimelapseSeconds;
+
+        function updateTimelapseControls(hour) {
+            const minutes = Math.floor(hour * 60) % 1440;
+            const timeLabel =
+                `${String(Math.floor(minutes / 60)).padStart(2, "0")}:${String(minutes % 60).padStart(2, "0")}`;
+            if (timelapseHourValue.textContent !== timeLabel) {
+                timelapseHour.value = minutes;
+                timelapseHour.setAttribute("aria-valuetext", timeLabel);
+                timelapseHourValue.textContent = timeLabel;
+            }
+            timelapsePlay.textContent = paletteTimelapseMode === "playing"
+                ? "Pause"
+                : paletteTimelapseMode === "paused" ? "Resume" : "Start";
+            timelapseLive.disabled = paletteTimelapseMode === "live";
+        }
+
+        timelapsePlay.addEventListener("click", () => {
+            if (paletteTimelapseMode !== "playing" && !timelapseDuration.reportValidity()) {
+                return;
+            }
+            paletteTimelapseStartHour = getPaletteHour();
+            paletteTimelapseStartedAt = performance.now();
+            paletteTimelapseMode = paletteTimelapseMode === "playing" ? "paused" : "playing";
+            updateTimelapseControls(paletteTimelapseStartHour);
+        });
+
+        timelapseLive.addEventListener("click", () => {
+            paletteTimelapseMode = "live";
+            updateTimelapseControls(getPaletteHour());
+        });
+
+        timelapseHour.addEventListener("input", () => {
+            paletteTimelapseStartHour = Number(timelapseHour.value) / 60;
+            paletteTimelapseStartedAt = performance.now();
+            if (paletteTimelapseMode === "live") {
+                paletteTimelapseMode = "paused";
+            }
+            updateTimelapseControls(paletteTimelapseStartHour);
+        });
+
+        timelapseDuration.addEventListener("input", () => {
+            const seconds = Number(timelapseDuration.value);
+            timelapseDuration.setCustomValidity(
+                timelapseDuration.value && Number.isFinite(seconds) && seconds > 0
+                    ? ""
+                    : "Enter a number greater than zero."
+            );
+            if (!timelapseDuration.validity.valid) {
+                return;
+            }
+            paletteTimelapseStartHour = getPaletteHour();
+            paletteTimelapseStartedAt = performance.now();
+            paletteTimelapseSeconds = seconds;
+        });
+        timelapseDuration.addEventListener("change", () => timelapseDuration.reportValidity());
+        updateTimelapseControls(getPaletteHour());
 
         function getCurrentPalette(frames, hour) {
 
@@ -2224,6 +2314,7 @@
 
             const now = new Date();
             const paletteHour = getPaletteHour(now);
+            updateTimelapseControls(paletteHour);
             const palette = getCurrentPalette(paletteFrames, paletteHour);
 
             if (shouldRenderLayer("environment", time)) {
