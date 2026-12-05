@@ -476,12 +476,12 @@
         ========================================== */
         const palettes = {
             dawn: [
-                { r: 20, g: 60, b: 90 },
-                { r: 0, g: 180, b: 200 }
+                { r: 14, g: 38, b: 72 },
+                { r: 6, g: 80, b: 110 }
             ],
             preDawn: [
-                { r: 12, g: 36, b: 75 },
-                { r: 4, g: 58, b: 95 }
+                { r: 8, g: 18, b: 44 },
+                { r: 5, g: 28, b: 60 }
             ],
             sunrise: [
                 { r: 72, g: 43, b: 104 },
@@ -500,8 +500,8 @@
                 { r: 16, g: 30, b: 82 }
             ],
             dusk: [
-                { r: 86, g: 116, b: 185 },
-                { r: 61, g: 83, b: 145 }
+                { r: 48, g: 64, b: 120 },
+                { r: 34, g: 46, b: 96 }
             ],
             violetDusk: [
                 { r: 39, g: 24, b: 76 },
@@ -519,8 +519,8 @@
 
         const paletteFrames = [
             { h: 0, p: palettes.deepNight },
-            { h: 4.5, p: palettes.preDawn },
-            { h: 6, p: palettes.dawn },
+            { h: 5, p: palettes.preDawn },
+            { h: 6.5, p: palettes.dawn },
             { h: 8, p: palettes.sunrise },
             { h: 12, p: palettes.day },
             { h: 16, p: palettes.afternoon },
@@ -1186,6 +1186,14 @@
             return sunTrack[sunTrack.length - 1][1];
         }
 
+        // Surface light needs the sun: fades in 5h-7h, full by day, fades out 17h-19h, so it never pops at midnight.
+        function getSurfaceLightStrength(hour) {
+            if (hour <= 5 || hour >= 19) return 0;
+            if (hour < 7) return (hour - 5) / 2;
+            if (hour > 17) return (19 - hour) / 2;
+            return 1;
+        }
+
         function getLightAngle() {
             return testToggles.sunTracking ? sunAngle : shimmerSettings.angle;
         }
@@ -1280,19 +1288,19 @@
             ctx.restore();
         }
 
-        function drawSurfaceLights(time, palette) {
+        function drawSurfaceLights(time, palette, lightStrength) {
             ctx.save();
             ctx.globalCompositeOperation = "screen";
 
             const highlightColor = blendColor(palette[0], { r: 230, g: 245, b: 255 }, 0.58);
             const depthColor = blendColor(palette[1], { r: 230, g: 245, b: 255 }, 0.48);
             surfaceLights.forEach(light =>
-                drawSurfaceLight(light, time, 0.78, 0.3, 0.4, highlightColor, depthColor)
+                drawSurfaceLight(light, time, 0.78, 0.3, 0.4 * lightStrength, highlightColor, depthColor)
             );
             ctx.restore();
         }
 
-        function drawSurfaceSmoke(time) {
+        function drawSurfaceSmoke(time, lightStrength) {
             ctx.save();
             ctx.globalCompositeOperation = "screen";
 
@@ -1313,7 +1321,7 @@
                 const bloomY = y + Math.sin(currentAngle) * flowSway;
                 const size = particle.size * breath;
 
-                ctx.globalAlpha = pulse * particle.opacity;
+                ctx.globalAlpha = pulse * particle.opacity * lightStrength;
                 ctx.drawImage(
                     surfaceSmokeSprite,
                     bloomX - size * 0.5,
@@ -2403,13 +2411,14 @@
 
             ctx = lightCtx;
             lightCtx.clearRect(0, 0, w, h);
+            const surfaceLightStrength = getSurfaceLightStrength(paletteHour);
             if (testToggles.light) {
-                const surfaceLightActive = paletteHour < 18;
+                const surfaceLightActive = surfaceLightStrength > 0;
                 if (testToggles.surfaceLights && surfaceLightActive) {
-                    drawSurfaceLights(time, palette);
+                    drawSurfaceLights(time, palette, surfaceLightStrength);
                 }
                 if (testToggles.surfaceSmoke && habitatConfig.appearance.showSurfaceSmoke && surfaceLightActive) {
-                    drawSurfaceSmoke(time);
+                    drawSurfaceSmoke(time, surfaceLightStrength);
                 }
             }
 

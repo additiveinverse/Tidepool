@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Night cycle: lights pop and darker pre-dawn
+
+- **Challenges:** Day/night looked abrupt at 15s/day, and the start and end of the cycle didn't match.
+- **What We Learned:** The real cause was a hard gate, `paletteHour < 18`, on surface lights and smoke: they switched off at 18h and snapped back on at 0h, while the palette itself wraps cleanly (deepNight at 0h and 24h). Pre-dawn and dawn colors were also brighter than anything real at that hour, and dusk was lighter than sunset.
+- **Changed Assumptions:** The color keyframes weren't the main problem; the smoke/light gate was.
+- **Decisions:** Surface light and smoke strength fades in 5h-7h, full until 17h, fades out 17h-19h (applied to beam intensity and smoke alpha). Darkened preDawn, dawn and dusk; moved preDawn to 5h and dawn to 6.5h so it stays dark until the sun comes up.
+- **Open Questions:** Are the day colors also too saturated for "closer to reality"? Still worth easing segments and interpolating in OKLab.
+- **Next Experiment:** Run the 15s timelapse and judge midnight, dawn and dusk; then tune day palettes.
+
 ## 2026-12-05 — Darker shimmer, day/night smoothing thoughts
 
 - **What We Learned:** Shimmer is drawn `source-over` (not multiply) on the `#environment` canvas (z-index 1), directly after the background. It sits below residents (2), medium (3), and the `#light` canvas (4, CSS `mix-blend-mode: screen`) that holds surface lights and smoke, so lights render above it. Palettes are only two colors per keyframe, interpolated linearly in sRGB each frame.
