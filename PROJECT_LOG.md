@@ -1,5 +1,10 @@
 # Project Log
 
+## 2026-12-05 — Fewer surface lights
+
+- **Decisions:** `habitatConfig.ambient.surfaceLights` 60 → 30. Only the beam lights are halved; the 30 accent lights that drive surface smoke are untouched.
+- **Open Questions:** Beams are screen-blended, so fewer means less total brightness; raise beam intensity (0.4) if it feels dim.
+
 ## 2026-12-05 — Night cycle: lights pop and darker pre-dawn
 
 - **Challenges:** Day/night looked abrupt at 15s/day, and the start and end of the cycle didn't match.
