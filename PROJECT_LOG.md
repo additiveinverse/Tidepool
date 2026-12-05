@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Shimmer loop speed and portrait coverage
+
+- **Challenges:** Shimmer drifted over ~2–3 minutes, and band placement looked off in portrait vs landscape.
+- **What We Learned:** The angle is a canvas rotation about the center (not a gradient angle). Bands were spaced by `h` and the sprite was only `w` wide, so rotated bands missed corners whenever the aspect ratio changed.
+- **Changed Assumptions:** Viewport-sized shimmer geometry is insufficient once rotated; it must span the diagonal.
+- **Decisions:** Sprite width and band spacing now use the canvas diagonal. Band offset and pulse share one ~3.5s loop (`2π/3500` per ms).
+- **Open Questions:** Is a 3.5s loop too busy at 80 wobble px; should amplitude scale with viewport?
+- **Next Experiment:** Compare portrait and landscape visually and tune the loop period (3–4s).
+
 ## 2026-12-05 — Interactive palette timelapse
 
 - **Challenges:** Preview and tune day/night transitions without editing the URL or changing the habitat simulation speed.

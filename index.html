@@ -1330,7 +1330,8 @@
         });
 
         function resizeShimmerSprite() {
-            shimmerSprite.width = w + shimmerPadding * 2;
+            // Sized to the canvas diagonal so rotated bands still cover the corners
+            shimmerSprite.width = Math.ceil(Math.hypot(w, h)) + shimmerPadding * 2;
             shimmerSprite.height = 180 + shimmerPadding * 3;
             const g = shimmerCtx.createLinearGradient(
                 0, shimmerPadding,
@@ -1342,7 +1343,7 @@
             g.addColorStop(1, "rgba(0,0,0,0)");
             shimmerCtx.filter = "blur(18px)";
             shimmerCtx.fillStyle = g;
-            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, w, 180);
+            shimmerCtx.fillRect(shimmerPadding, shimmerPadding, shimmerSprite.width - shimmerPadding * 2, 180);
             shimmerCtx.filter = "none";
         }
 
@@ -1465,25 +1466,26 @@
                 ctx.translate(-w / 2, -h / 2);
                 ctx.globalAlpha = opacity;
 
+                const diagonal = Math.hypot(w, h);
+                const spanX = (diagonal - w) / 2;
+                const spanY = (diagonal - h) / 2;
+                // ~3.5s loop
+                const loop = time * (Math.PI * 2 / 3500);
                 const bands = 10;
                 for (let i = 0; i < bands; i++) {
                     const bandPosition = Math.pow(i / bands, 1.35);
                     const y =
-                        (bandPosition + shimmerSettings.position / 100) * h +
-                        Math.sin(
-                            time * 0.000055 +
-                            i * 0.8 +
-                            phaseOffset
-                        ) * 80;
+                        (bandPosition + shimmerSettings.position / 100) * diagonal - spanY +
+                        Math.sin(loop + i * 0.8 + phaseOffset) * 80;
 
                     const widthPulse =
                         0.85 +
-                        (Math.sin(time * 0.00003 + i * 0.55 + phaseOffset) + 1) * 0.42;
+                        (Math.sin(loop + i * 0.55 + phaseOffset) + 1) * 0.42;
                     const drawHeight = 220 * widthPulse;
 
                     ctx.drawImage(
                         shimmerSprite,
-                        -shimmerPadding,
+                        -spanX - shimmerPadding,
                         y - drawHeight * 0.5,
                         shimmerSprite.width,
                         drawHeight
