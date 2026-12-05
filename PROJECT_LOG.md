@@ -1,5 +1,11 @@
 # Project Log
 
+## 2026-12-05 — Vignette off at night
+
+- **Decisions:** Vignette strength fades 1→0 from 20h to 22h, stays off until 4.5h, then fades back in by 6h, matching the night/deepNight palette frames. A hard cutoff would pop, so it's a fade applied via `globalAlpha`.
+- **What We Learned:** The vignette lives on the throttled medium layer, so its fade steps at that layer's refresh rate.
+- **Open Questions:** Should the fade windows be tuned, or the vignette stay faintly on at night?
+
 ## 2026-12-05 — Pseudo sun tracking
 
 - **Challenges:** Tie shimmer and beam direction to time of day without breaking manual tuning.

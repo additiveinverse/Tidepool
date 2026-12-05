@@ -2291,8 +2291,21 @@
            VIGNETTE
         ========================================== */
 
-        function drawVignette() {
+        // Fades out through dusk (20h-22h) and back in through dawn (4.5h-6h) so it is off at night.
+        function getVignetteStrength(hour) {
+            if (hour >= 22 || hour <= 4.5) return 0;
+            if (hour < 6) return (hour - 4.5) / 1.5;
+            if (hour > 20) return (22 - hour) / 2;
+            return 1;
+        }
+
+        function drawVignette(hour) {
+            const strength = getVignetteStrength(hour);
+            if (strength <= 0) return;
+            ctx.save();
+            ctx.globalAlpha = strength;
             ctx.drawImage(vignetteCanvas, 0, 0);
+            ctx.restore();
         }
 
         /* ==========================================
@@ -2383,7 +2396,7 @@
                         drawMarineSnow(time);
                     }
                     if (testToggles.vignette) {
-                        drawVignette();
+                        drawVignette(paletteHour);
                     }
                 }
             }
