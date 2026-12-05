@@ -8,6 +8,7 @@
 - **Decisions:** Sprite width and band spacing now use the canvas diagonal. Band offset and pulse share one ~3.5s loop (`2π/3500` per ms).
 - **Open Questions:** Is a 3.5s loop too busy at 80 wobble px; should amplitude scale with viewport?
 - **Next Experiment:** Compare portrait and landscape visually and tune the loop period (3–4s).
+- **Follow-up (color):** Shimmer tint changed from black to dark navy `rgb(8,14,44)`, close to the tank's night-time bottom color. It is baked into the sprite, so it doesn't track the palette; if daytime looks off, re-tint per palette hour.
 
 ## 2026-12-05 — Interactive palette timelapse
 
