@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Pseudo sun tracking
+
+- **Challenges:** Tie shimmer and beam direction to time of day without breaking manual tuning.
+- **What We Learned:** Direction angle `a` means travel along `(cos a, sin a)`: 0° is horizontal rightward (sun at top-left), 90° straight down, 180° leftward (sun at top-right). Palette hour is computed once per frame, so a single `sunAngle` shared by shimmer and beams stays consistent.
+- **Changed Assumptions:** The Angle slider is no longer the base angle by default.
+- **Decisions:** Piecewise-linear keyframes `[7h→0°, 12h→90°, 19h→180°]`, clamped outside (night holds 0°/180°). The "Sun tracking" toggle (default on) overrides the Angle slider; Angle offset still adds. Turn it off to use the slider.
+- **Open Questions:** Is 0° horizontal at dawn too grazing for beams? Should the arc be eased, or should night hold 180° vs wrap to 0°?
+- **Next Experiment:** Run the timelapse at 30s/day and judge the sweep; consider limiting the range, e.g. 15°–165°.
+
 ## 2026-12-05 — Surface lights follow shimmer angle
 
 - **Challenges:** Beams were drawn straight down while shimmer bands were rotated, so the two looked misaligned.
