@@ -1,5 +1,13 @@
 # Project Log
 
+## 2026-12-05 — Darker shimmer, day/night smoothing thoughts
+
+- **What We Learned:** Shimmer is drawn `source-over` (not multiply) on the `#environment` canvas (z-index 1), directly after the background. It sits below residents (2), medium (3), and the `#light` canvas (4, CSS `mix-blend-mode: screen`) that holds surface lights and smoke, so lights render above it. Palettes are only two colors per keyframe, interpolated linearly in sRGB each frame.
+- **Decisions:** Darkened by raising the shimmer sprite alpha stops (0.14→0.30, 0.09→0.20) rather than changing the blend mode.
+- **Changed Assumptions:** A big day-long gradient sprite isn't needed; per-frame lerp of two colors is already trivial. The abruptness comes from keyframe spacing (deepNight→preDawn→dawn jumps quickly) and linear interpolation, not from compute cost.
+- **Open Questions:** Add keyframes at 0–6h, ease each segment (smoothstep), interpolate in linear light or OKLab, and/or precompute a ~1440-entry color LUT at load.
+- **Next Experiment:** Add eased interpolation plus 2–3 extra pre-dawn keyframes and review at 15s/day.
+
 ## 2026-12-05 — Vignette off at night
 
 - **Decisions:** Vignette strength fades 1→0 from 20h to 22h, stays off until 4.5h, then fades back in by 6h, matching the night/deepNight palette frames. A hard cutoff would pop, so it's a fade applied via `globalAlpha`.
