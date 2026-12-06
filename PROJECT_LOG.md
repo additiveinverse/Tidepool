@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Cuttlefish depth and independent currents
+
+- **Challenges:** Random starting positions alone did not prevent cuttlefish from appearing to flock after a short time.
+- **What We Learned:** Five cuttlefish already had randomized depths, but the first had a fixed depth; all six steered toward the same position-based flow field, while food scents intentionally draw residents together.
+- **Changed Assumptions:** Varying depth alone does not change the direction of their current.
+- **Decisions:** Randomize every cuttlefish depth within the existing range and reuse the particle flow offsets and gentle wobble for individual steering. Keep food attraction and the six randomized starting positions. Slow the shimmer to a seven-second loop, half its original speed.
+- **Open Questions:** Is the resulting variation enough to reduce apparent flocking during longer unattended runs, without diminishing the sense of a shared current?
+- **Next Experiment:** Watch the integrated browser over several minutes and try a food interaction; tune the individual flow only if the behavior still feels too synchronized.
+
 ## 2026-12-05 — Soft beam tops at steep angles
 
 - **Challenges:** Near sunset (angle approaching 180°) the beam's flat top edge, perpendicular to its direction, appeared inside the screen.
