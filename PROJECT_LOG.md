@@ -1,5 +1,14 @@
 # Project Log
 
+## 2026-12-05 — Independent sun direction controls
+
+- **Challenges:** The old shimmer angle offset also controlled the surface beams, so the two effects could not be aligned independently.
+- **What We Learned:** Shimmer has two fields; the original second field and surface beams were both five degrees behind the primary sun direction. Position and phase controls were separate from direction.
+- **Changed Assumptions:** One shared offset is not sufficient for tuning the beams and shimmer.
+- **Decisions:** Keep automatic sun tracking and a manual sun angle, with separate surface-light and shimmer offsets. Preserve the existing five-degree field separation and default phase and position; remove their controls. Disable surface smoke by default while retaining its toggle.
+- **Open Questions:** Do the default offsets still look aligned throughout the day without smoke?
+- **Next Experiment:** Sweep the timelapse and tune the independent offsets in the integrated browser.
+
 ## 2026-12-05 — Cuttlefish depth and independent currents
 
 - **Challenges:** Random starting positions alone did not prevent cuttlefish from appearing to flock after a short time.
